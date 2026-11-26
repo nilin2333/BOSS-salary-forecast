@@ -1,0 +1,28 @@
+# 数据：原始与处理后数据都不进 Git（按 README 从公开仓库重新拉取）
+# 注意开头的 /：只忽略仓库根的数据目录，不能连 src/boss/data/ 代码包一起吞掉
+/data/
+
+# 虚拟环境
+.venv/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 工具缓存
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 覆盖率
+.coverage
+coverage.xml
+htmlcov/
+
+# 模型产物：bundle 与注册表版本由代码生成，不进 Git
+# 同样必须带 /，否则会连带忽略 src/boss/models/ 代码包
+/models/
+
+# 编辑器与系统文件
+.idea/
+.vscode/
