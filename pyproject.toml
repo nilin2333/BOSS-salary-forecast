@@ -1,6 +1,8 @@
 [project]
 name = "boss"
 version = "0.1.0"
+description = "BOSS 直聘薪资预测：从岗位描述预测月薪中位数，并给出可解释的决策"
+readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",
@@ -22,4 +24,84 @@ dev = [
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "ruff>=0.17.6",
+]
+
+[project.scripts]
+boss = "boss.cli:main"
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+# src 布局：打包 src/boss，安装后 `boss` 命令才会指向 boss.cli:main
+packages = ["src/boss"]
+
+[tool.uv]
+# 本项目本身是库（不只是脚本集），uv sync 时会以可编辑模式安装进 .venv
+package = true
+
+# ---------- 代码风格 ----------
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["boss"]
+
+# ---------- 类型检查 ----------
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["src", "tests", "scripts"]
+show_error_codes = true
+warn_unused_ignores = true
+
+# ---------- 测试与覆盖率 ----------
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+
+[tool.coverage.run]
+source = ["src/boss"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 60
+
+# ---------- 分层契约 ----------
+
+[tool.importlinter]
+root_package = "boss"
+
+[[tool.importlinter.contracts]]
+name = "服务与推理不得依赖训练期代码"
+type = "forbidden"
+source_modules = ["boss.service", "boss.predict"]
+forbidden_modules = ["boss.data", "boss.models", "boss.evaluation"]
+
+[[tool.importlinter.contracts]]
+name = "数据层不得反向依赖上层"
+type = "forbidden"
+source_modules = ["boss.data"]
+forbidden_modules = ["boss.models", "boss.evaluation", "boss.bundle", "boss.service"]
+
+[[tool.importlinter.contracts]]
+name = "分层：service > predict > bundle > explain > features > config"
+type = "layers"
+layers = [
+    "boss.service",
+    "boss.predict",
+    "boss.bundle",
+    "boss.explain",
+    "boss.features",
+    "boss.config",
 ]
