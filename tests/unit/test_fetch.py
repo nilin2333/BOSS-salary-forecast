@@ -1,13 +1,14 @@
 """A：原始数据 sha256 校验单测（合成临时文件，不读真实 data/）。"""
 
 import hashlib
+from pathlib import Path
 
 import pytest
 
 from boss.data.fetch import FetchError, provenance, verify_raw_data
 
 
-def test_verify_raw_data_passes(tmp_path) -> None:
+def test_verify_raw_data_passes(tmp_path: Path) -> None:
     target = tmp_path / "raw.xlsx"
     target.write_bytes(b"fake-xlsx-bytes")
     digest = hashlib.sha256(b"fake-xlsx-bytes").hexdigest()
@@ -15,7 +16,7 @@ def test_verify_raw_data_passes(tmp_path) -> None:
     assert verify_raw_data(target, digest) == digest
 
 
-def test_verify_raw_data_rejects_wrong_hash(tmp_path) -> None:
+def test_verify_raw_data_rejects_wrong_hash(tmp_path: Path) -> None:
     target = tmp_path / "raw.xlsx"
     target.write_bytes(b"fake-xlsx-bytes")
 
@@ -23,7 +24,7 @@ def test_verify_raw_data_rejects_wrong_hash(tmp_path) -> None:
         verify_raw_data(target, "0" * 64)
 
 
-def test_verify_raw_data_rejects_missing_file(tmp_path) -> None:
+def test_verify_raw_data_rejects_missing_file(tmp_path: Path) -> None:
     with pytest.raises(FetchError, match="不存在"):
         verify_raw_data(tmp_path / "absent.xlsx")
 

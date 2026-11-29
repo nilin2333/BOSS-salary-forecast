@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from boss.data.schema import SchemaError
 from boss.data.split import SplitError, split_dataset
 
 ENTITY_KEYS = ["公司名称", "职位", "地区"]
@@ -80,5 +81,5 @@ def test_split_rejects_too_few_rows() -> None:
 
 def test_split_rejects_unknown_stratify_column() -> None:
     frame = _frame().drop(columns=["high_salary"])
-    with pytest.raises(Exception, match="stratify_by"):
+    with pytest.raises(SchemaError, match="stratify_by"):
         _split(frame)

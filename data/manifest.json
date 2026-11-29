@@ -1,0 +1,270 @@
+{
+  "cleaning": {
+    "rules": [
+      {
+        "action": "保留",
+        "affected_rows": 15897,
+        "description": "合并 sheet",
+        "detail": "sheets=['Java', '后端开发', '测试工程师']",
+        "log_line": "[R1] 合并 sheet｜保留｜影响 15897 行：sheets=['Java', '后端开发', '测试工程师']",
+        "rule_id": "R1"
+      },
+      {
+        "action": "删除后保留首条",
+        "affected_rows": 6734,
+        "description": "按实体键去重 ['公司名称', '职位', '地区']",
+        "detail": "剩余 9163 行",
+        "log_line": "[R2] 按实体键去重 ['公司名称', '职位', '地区']｜删除后保留首条｜影响 6734 行：剩余 9163 行",
+        "rule_id": "R2"
+      },
+      {
+        "action": "删除",
+        "affected_rows": 17,
+        "description": "删除「最高 < 最低」的坏行",
+        "detail": "剩余 9146 行",
+        "log_line": "[R3] 删除「最高 < 最低」的坏行｜删除｜影响 17 行：剩余 9146 行",
+        "rule_id": "R3"
+      },
+      {
+        "action": "解析失败删除",
+        "affected_rows": 0,
+        "description": "薪资文本解析为月薪中位数",
+        "detail": "剩余 9146 行",
+        "log_line": "[R4] 薪资文本解析为月薪中位数｜解析失败删除｜影响 0 行：剩余 9146 行",
+        "rule_id": "R4"
+      },
+      {
+        "action": "改值不删行",
+        "affected_rows": 117,
+        "description": "学历要求「N个月」归一为未知",
+        "detail": "采集串列修复",
+        "log_line": "[R5] 学历要求「N个月」归一为未知｜改值不删行｜影响 117 行：采集串列修复",
+        "rule_id": "R5"
+      },
+      {
+        "action": "改值不删行",
+        "affected_rows": 480,
+        "description": "经验段归一",
+        "detail": "天/周→实习 117 行；应届/1年以内归并 363 行",
+        "log_line": "[R6] 经验段归一｜改值不删行｜影响 480 行：天/周→实习 117 行；应届/1年以内归并 363 行",
+        "rule_id": "R6"
+      },
+      {
+        "action": "保留，派生时记 0 项",
+        "affected_rows": 2001,
+        "description": "福利缺失",
+        "detail": "缺失率 21.88%",
+        "log_line": "[R7] 福利缺失｜保留，派生时记 0 项｜影响 2001 行：缺失率 21.88%",
+        "rule_id": "R7"
+      },
+      {
+        "action": "新增列 high_salary",
+        "affected_rows": 9146,
+        "description": "构造标签 monthly_salary >= 15000",
+        "detail": "正例 2853 条，正例率 31.19%",
+        "log_line": "[R8] 构造标签 monthly_salary >= 15000｜新增列 high_salary｜影响 9146 行：正例 2853 条，正例率 31.19%",
+        "rule_id": "R8"
+      },
+      {
+        "action": "删除列",
+        "affected_rows": 9146,
+        "description": "删除薪资原始列",
+        "detail": "删除列=['薪酬', '薪水', '最低', '最高', '平均', '最低薪水', '最高薪水', '结转_1', '结转_2']",
+        "log_line": "[R9] 删除薪资原始列｜删除列｜影响 9146 行：删除列=['薪酬', '薪水', '最低', '最高', '平均', '最低薪水', '最高薪水', '结转_1', '结转_2']",
+        "rule_id": "R9"
+      },
+      {
+        "action": "通过",
+        "affected_rows": 9146,
+        "description": "防泄漏与字段契约断言",
+        "detail": "禁用列/实体不跨切分/标签口径/输入字段/模型列五条断言",
+        "log_line": "[R10] 防泄漏与字段契约断言｜通过｜影响 9146 行：禁用列/实体不跨切分/标签口径/输入字段/模型列五条断言",
+        "rule_id": "R10"
+      }
+    ],
+    "total_input_rows": 15897
+  },
+  "config_fingerprint": "d05534f8728c180972081f3f36a9b8bb2c304a901440b2814393b4e2fc896c47",
+  "dataset": "boss-high-salary",
+  "entity_keys": [
+    "公司名称",
+    "职位",
+    "地区"
+  ],
+  "features_fingerprint": "3666e8dce9783d45617f1cd1068ca525434b268e23dae28ea08e75308c456f93",
+  "input_fields": [
+    "职位",
+    "地区",
+    "公司类型",
+    "公司规模",
+    "工作经验",
+    "学历要求",
+    "技能要求",
+    "福利"
+  ],
+  "label": {
+    "annual_months": 12,
+    "hours_per_day": 8.0,
+    "include_bonus": false,
+    "name": "high_salary",
+    "parse": "range_midpoint",
+    "threshold_cny": 15000.0,
+    "workdays_per_month": 21.75
+  },
+  "model_features": [
+    "title_len",
+    "is_senior",
+    "is_architect",
+    "is_intern",
+    "is_urgent",
+    "city",
+    "company_type",
+    "company_size",
+    "experience",
+    "education",
+    "skill_count",
+    "benefit_count"
+  ],
+  "provenance": {
+    "filename": "boss直聘数据.xlsx",
+    "license": "以源仓库 LICENSE 为准；许可未确认前，原始数据不得对外分发，也不得提交进 Git",
+    "path": "D:/第二次小组项目作业/data/raw/boss直聘数据.xlsx",
+    "sha256": "26387d280015f88509464a8fe2d9c00b66c36089bd87f88b9013c11ee387230d",
+    "source_url": "https://github.com/poboll/bosszhipin_spider.git"
+  },
+  "raw": {
+    "path": "data/raw/boss直聘数据.xlsx",
+    "rows": 15897,
+    "sha256": "26387d280015f88509464a8fe2d9c00b66c36089bd87f88b9013c11ee387230d",
+    "sheets": {
+      "Java": 5099,
+      "后端开发": 5399,
+      "测试工程师": 5399
+    }
+  },
+  "splits": {
+    "test": {
+      "columns": [
+        "职位",
+        "地区",
+        "公司名称",
+        "公司类型",
+        "公司规模",
+        "福利",
+        "工作经验",
+        "学历要求",
+        "技能要求",
+        "区",
+        "域",
+        "source_sheet",
+        "monthly_salary",
+        "high_salary"
+      ],
+      "content_sha256": "211ba99e1fcf85ce61e9888fe9fd55c65dd3f981e510aedadae4e734c90d8101",
+      "dtypes": {
+        "high_salary": "int8",
+        "monthly_salary": "float64",
+        "source_sheet": "string",
+        "公司名称": "string",
+        "公司类型": "string",
+        "公司规模": "string",
+        "区": "string",
+        "地区": "string",
+        "域": "string",
+        "学历要求": "string",
+        "工作经验": "string",
+        "技能要求": "string",
+        "福利": "string",
+        "职位": "string"
+      },
+      "label_counts": {
+        "0": 944,
+        "1": 428
+      },
+      "positive_rate": 0.311953,
+      "rows": 1372
+    },
+    "train": {
+      "columns": [
+        "职位",
+        "地区",
+        "公司名称",
+        "公司类型",
+        "公司规模",
+        "福利",
+        "工作经验",
+        "学历要求",
+        "技能要求",
+        "区",
+        "域",
+        "source_sheet",
+        "monthly_salary",
+        "high_salary"
+      ],
+      "content_sha256": "086bd48a93c93f9e811b1be92689de24d93a3ff22967d9c38c2044e5b7656537",
+      "dtypes": {
+        "high_salary": "int8",
+        "monthly_salary": "float64",
+        "source_sheet": "string",
+        "公司名称": "string",
+        "公司类型": "string",
+        "公司规模": "string",
+        "区": "string",
+        "地区": "string",
+        "域": "string",
+        "学历要求": "string",
+        "工作经验": "string",
+        "技能要求": "string",
+        "福利": "string",
+        "职位": "string"
+      },
+      "label_counts": {
+        "0": 4405,
+        "1": 1997
+      },
+      "positive_rate": 0.311934,
+      "rows": 6402
+    },
+    "val": {
+      "columns": [
+        "职位",
+        "地区",
+        "公司名称",
+        "公司类型",
+        "公司规模",
+        "福利",
+        "工作经验",
+        "学历要求",
+        "技能要求",
+        "区",
+        "域",
+        "source_sheet",
+        "monthly_salary",
+        "high_salary"
+      ],
+      "content_sha256": "811caf8b6b5920263c2ece23cfc615483ef3f34205cee68b455595f9ba34b91c",
+      "dtypes": {
+        "high_salary": "int8",
+        "monthly_salary": "float64",
+        "source_sheet": "string",
+        "公司名称": "string",
+        "公司类型": "string",
+        "公司规模": "string",
+        "区": "string",
+        "地区": "string",
+        "域": "string",
+        "学历要求": "string",
+        "工作经验": "string",
+        "技能要求": "string",
+        "福利": "string",
+        "职位": "string"
+      },
+      "label_counts": {
+        "0": 944,
+        "1": 428
+      },
+      "positive_rate": 0.311953,
+      "rows": 1372
+    }
+  }
+}

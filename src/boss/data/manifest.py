@@ -37,9 +37,7 @@ def config_fingerprint(paths: Sequence[str | Path]) -> str:
     return digest.hexdigest()
 
 
-def profile_split(
-    frame: pd.DataFrame, *, label_col: str, content_sha256: str
-) -> dict[str, Any]:
+def profile_split(frame: pd.DataFrame, *, label_col: str, content_sha256: str) -> dict[str, Any]:
     counts = frame[label_col].value_counts().sort_index()
     return {
         "rows": len(frame),
@@ -55,10 +53,13 @@ def build_manifest(
     *,
     dataset: str,
     raw: Mapping[str, Any],
+    provenance: Mapping[str, Any],
     splits: Mapping[str, pd.DataFrame],
     split_hashes: Mapping[str, str],
     label: Mapping[str, Any],
     entity_keys: Sequence[str],
+    model_features: Sequence[str],
+    input_fields: Sequence[str],
     config_fp: str,
     features_fp: str,
     cleaning: CleanReport,
@@ -67,14 +68,15 @@ def build_manifest(
     return {
         "dataset": dataset,
         "raw": dict(raw),
+        "provenance": dict(provenance),
         "label": dict(label),
         "entity_keys": list(entity_keys),
+        "input_fields": list(input_fields),
+        "model_features": list(model_features),
         "config_fingerprint": config_fp,
         "features_fingerprint": features_fp,
         "splits": {
-            name: profile_split(
-                frame, label_col=label_col, content_sha256=split_hashes[name]
-            )
+            name: profile_split(frame, label_col=label_col, content_sha256=split_hashes[name])
             for name, frame in splits.items()
         },
         "cleaning": cleaning.to_dict(),

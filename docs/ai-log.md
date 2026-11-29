@@ -35,6 +35,16 @@
 - **完成标准**：真实数据一条命令产出三份 parquet + manifest + 清洗日志；单测全绿；连跑两次 manifest 逐字节一致。
 - **AI 交回后先核对**：清洗日志行数是否与数据实况一致；断言是否真的会红（跑反例）；输出里还有没有薪资列。
 
+### 提示词 4（按验收标准补全 A 的交付）
+
+> 实际提示词：`按照如上的任务要求，请帮我完成`
+
+- **目标**：让 A1–A9 真正达到验收状态，而不是「代码写了一半、命令跑不通」。
+- **只做**：修 `configs/features.yaml`、`src/boss/data/*`、`src/boss/features/*`、A 自己的测试与文档；补齐 `prepare` 需要的最小 `base.yaml` 与 CLI 挂载。
+- **不做**：不实现 train/explain/predict/registry/serve；不改口径数字；不为通过测试放宽断言。
+- **完成标准**：`boss prepare` 连跑两次 manifest 逐字节一致；A 的测试全绿；每个防泄漏断言都有反例。
+- **AI 交回后先核对**：`features.yaml` 的模型列是否与 `build_features` 输出一致；标签断言能否拒绝 1.9；失败时是否在写盘前停止。
+
 ### AI 写错了、我发现了
 
 1. **凭想象写了「按 posted_at 时间切分」**
@@ -61,3 +71,13 @@
    - 错在哪：安装脚本的安装目录为空，`uv.exe / uvx.exe / uvw.exe` 被写到了项目根。
    - 怎么发现：`git status` 出现三个未跟踪的 exe。
    - 怎么防止再犯：已删除；提醒 C 在 `.gitignore` 补 `uv.exe` 一类工具产物，安装工具时显式指定工作区外的目录。
+
+6. **`features.yaml` 与 `build_features` 各写一份列清单**
+   - 错在哪：`features.yaml` 的 `model_features` 写的是 8 个原始字段（职位/地区/…），而 `build_features` 实际输出 12 个派生列（title_len/city/skill_count/…）；两边都自称「唯一真相」，训练矩阵、服务输入和解释可读名会各对一份。
+   - 怎么发现：按验收要求逐项核对「配置声明的列 == 模型实际输入」，发现 8 ≠ 12；随后新增 `test_features_yaml_is_single_source_of_model_columns`，把 YAML、`MODEL_COLUMNS`、`READABLE_NAMES` 三者钉在一起。
+   - 怎么防止再犯：YAML 拆成 `input_fields`（原始输入，供 /schema）与 `model_features`（最终模型列，供训练/打包）；`prepare` 在写盘前调用 `validate_model_features`；测试不一致即红。
+
+7. **标签校验用 `astype("int8")` 把 1.9 静默截成 1**
+   - 错在哪：`assert_label_consistency` 直接对标签做 `astype("int8")` 再比较，脏标签 1.9 / 0.9 会被截断成 1 / 0 而放行。
+   - 怎么发现：写反例测试时喂入 1.9，期望报错但实际通过；确认是 `astype` 的截断行为。
+   - 怎么防止再犯：先校验原始取值严格属于 `{0,1}` 再比较，并把该反例固化为参数化测试。

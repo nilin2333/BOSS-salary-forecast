@@ -1,7 +1,7 @@
 """命令行入口：一条子命令对应项目生命周期里的一个阶段。
 
-骨架阶段只保证 `boss --help` 可用；六个子命令都还没有实现，调用时抛出
-NotImplementedError，避免出现「看起来能跑、其实什么都没做」的空壳命令。
+已实现 `prepare`（A）；其余子命令仍抛 NotImplementedError，避免出现
+「看起来能跑、其实什么都没做」的空壳命令。
 """
 
 from __future__ import annotations
@@ -37,11 +37,15 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     """解析参数并分发；未实现的分支统一抛 NotImplementedError。"""
     parser = build_parser()
-    args = parser.parse_args(argv)
+    args, rest = parser.parse_known_args(argv)
     if args.command is None:
         parser.print_help()
         return 0
-    msg = f"子命令 {args.command!r} 尚未实现；骨架阶段只保证 `boss --help` 可用"
+    if args.command == "prepare":
+        from boss.data.prepare import main as prepare_main
+
+        return prepare_main(rest)
+    msg = f"子命令 {args.command!r} 尚未实现；当前只接通 `boss prepare`"
     raise NotImplementedError(msg)
 
 

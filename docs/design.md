@@ -55,19 +55,22 @@
 - **先纠正一个坑**：表里的 `平均` 数值列在 124 条日薪/时薪岗位上单位不一致（如 `130-150元/天` 被记成 `平均=14`，若按 14K 读会从「2.7K/月」错成「14K/月」）。因此**标签一律从 `薪酬` 文本解析**，不用 `最低/最高/平均` 数值列。
 - **解析规则**（`label.parse=range_midpoint`）：取区间中位数，按单位折算成月薪（元）。
   - `15-25K` → 20,000；`15-25K·13薪` → 仍取 20,000，**13 薪不折算进月薪**（`label.include_bonus=false`）
-  - `100-150元/天` → ×21.75 工作日（`label.workdays_per_month=21.75`）；时薪 → ×21.75×8；年薪 → ÷12（`label.annual_months=12`）
+  - `100-150元/天` → ×21.75 个工作日（`label.workdays_per_month=21.75`）
+  - 时薪 → ×21.75 个工作日 × 8 小时/日（`label.workdays_per_month`、`label.hours_per_day=8`）
+  - 年薪 → ÷12（`label.annual_months=12`）
 - **标签**：`label = 1 if 月薪中位数 >= 15000 else 0`（`label.salary_threshold_cny=15000`、`label.name=high_salary`）。用中位数而非下限：用下限会让「15-30K」与「15-16K」同标签，虚高正例率。
 - **分布实测**（9,146 行）：月薪中位数 P25=8,000 / P50=11,000 / P75=16,000 / P90=22,500 / P99=45,000；**正例 2,853 条，正例率 31.19%**。15,000 落在 P75 附近，是这批技术岗里「明显高于中位」的位置。
 - **标签可得时间**：数据是截面快照，薪资在发布时已写入页面，**标签在预测时点即可知**，不存在标签延迟。
 
 ### 3.3 时点与切分：预测发生在什么时候、只能用那之前的信息
 
-- **预测时点**：求职者打开岗位详情页、准备投递之前。可用信息 = 页面上当时展示的字段。
+- **预测时点**：岗位发布后、求职者在岗位列表/推荐页做筛选时，先给出「是否高薪」的概率排序。本项目是**离线教学型二分类**，不宣称线上收益；只使用发布时已填写的结构化字段，不读取任何薪资字段。
 - **绝对不可用**：`薪酬/薪水/最低/最高/平均/最低薪水/最高薪水/结转_1/结转_2`——它们是标签的来源或中间产物，属目标泄漏，已列入 `features.yaml` 的 `banned_features`，并在 R9 从处理后数据中物理删除。
-- **关键事实：数据里没有任何时间字段**。20 列逐列检查，没有发布时间、更新时间、抓取时间。因此**时间切分方案不成立**，退化为**按标签分层随机切分** 70% / 15% / 15%（`split.train_ratio` / `val_ratio` / `test_ratio`、`split.stratify_by=label`、`split.seed=42`）。
+- **关键事实：数据里没有任何时间字段**。20 列逐列检查，没有发布时间、更新时间、抓取时间。因此**时间切分方案不成立**，退化为**按标签分层随机切分** 70% / 15% / 15%（`split.train_ratio` / `val_ratio` / `test_ratio`、`split.stratify_by=label` 解析为 `label.name=high_salary`、`split.seed=42`）。
   - 这不是「有时间维度却随机切分」：时间维度不存在，取舍与代价写在 `adr/0001-split.md`。**代价必须承认**：随机切分会让指标偏乐观，无法回答「上线后遇到新岗位效果如何」。
   - 实测切分：train 6,402（31.19%）/ val 1,372（31.20%）/ test 1,372（31.20%），差 ≤ `split.stratify_tolerance=0.02`，每份 ≥ `split.min_rows_per_split=500`。
 - **实体约束**：`(公司名称, 职位, 地区)` 不跨切分（R2 去重后天然成立，再由断言复核，实测交集为 0）。**公司允许跨切分**：7,748 家公司里 33 家岗位 >5 条，公司名有别名（「华为/华为技术有限公司/西安华为」），分组收益小、副作用大，理由见 ADR 0001。
+- **A9 的时间断言**：数据没有时间字段，不伪造 `posted_at`；防泄漏证据采用任务书允许的另一条——「同一实体不跨切分」+「禁用列不进输入」，二者都有正例与反例测试（`tests/unit/test_schema_contract.py`、`tests/unit/test_prepare.py`）。
 - **预处理**：编码、缩放只在**训练集** `fit`，验证/测试只 `transform`；分类变量用 `OneHotEncoder(handle_unknown="ignore")` 放进同一个 `Pipeline`。
 
 ### 3.4 决策：分数怎么被用
@@ -119,13 +122,14 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 | 验证点 | 命令 / 操作 | 预期 |
 |---|---|---|
 | 一键产出 | `uv run boss prepare` | 三份 parquet + `data/manifest.json` + `data/processed/cleaning_log.json`（R1–R10 行数） |
-| 单测 | `uv run pytest tests/unit/test_clean.py tests/unit/test_split.py tests/unit/test_schema_contract.py tests/unit/test_features.py tests/unit/test_fetch.py tests/unit/test_names.py -q` | 全绿（当前 49 passed） |
+| 单测 | `uv run pytest tests/unit/test_clean.py tests/unit/test_split.py tests/unit/test_schema_contract.py tests/unit/test_features.py tests/unit/test_fetch.py tests/unit/test_names.py tests/unit/test_prepare.py tests/unit/test_cli.py -q` | 全绿（当前 73 passed） |
 | 原始指纹 | `uv run python -m boss.data.fetch` | 打印来源、许可、sha256 并校验通过；指纹不符返回非 0 |
 | 可复现 | 同一配置连跑两次 `prepare` | `manifest.json` 的 SHA256 完全一致（已实测） |
-| 禁用列进输入（反例） | 在 `features.yaml` 的 `model_features` 临时加 `average_salary` | 抛 `LeakageError`，指出列名与规则 |
-| 实体跨切分（反例） | 手工把同一 `(公司,职位,地区)` 复制到两个切分再校验 | 抛 `LeakageError`，指出实体键 |
-| 标签口径漂移（反例） | 手工改一条 `high_salary` 使其与「月薪 ≥ 15000」不符 | 抛 `LeakageError`（标签必须由 `monthly_salary` 派生） |
+| 禁用列进输入（反例） | 在 `features.yaml` 的 `model_features` 临时加一个 source 指向薪资列 | 抛 `LeakageError`，指出列名与规则 |
+| 实体跨切分（反例） | 手工把同一 `(公司,职位,地区)` 复制到两个切分再校验 | 抛 `LeakageError`，指出实体键与行 |
+| 标签口径漂移（反例） | 手工改一条 `high_salary` 使其与「月薪 ≥ 15000」不符；或写成 1.9 | 抛 `LeakageError`（标签必须由 `monthly_salary` 派生，且只能为 0/1） |
 | 字段契约（A9，反例） | 从 `features.yaml` 的 city `allowed` 删掉「昆明」再跑 prepare；或把 `dtype` 写成 `float` | 抛 `SchemaError`，指出列名、越界值或非法 dtype |
+| prepare 集成（正例） | `uv run pytest tests/unit/test_prepare.py -q` | 三份 parquet + manifest + 清洗日志；连跑两次 manifest 逐字节一致；泄漏配置在写盘前失败 |
 | 切分不均衡（反例） | 把 `split.train_ratio` 改成 0.95 | 抛 `SplitError`（某份行数低于下限或分层超容差） |
 | 口径三者一致 | 评审时随机指一个口径（比例/阈值/种子/切片），A 复述并当场 `grep` 配置与代码 | 同一个值、同一个键 |
 
@@ -140,11 +144,12 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 | 重复处理 | 保留首条 | `clean.dedup_keep=first` | `base.yaml` |
 | 分层容差 / 最小切分行数 | 0.02 / 500 | `split.stratify_tolerance` / `split.min_rows_per_split` | `base.yaml` |
 | 标签阈值 | 15000（元/月） | `label.salary_threshold_cny` | `base.yaml` |
-| 标签折算 | 区间中位数；年薪÷12；日薪×21.75；时薪×21.75×8 | `label.parse` / `label.annual_months` / `label.workdays_per_month` | `base.yaml` |
+| 标签列名 | `high_salary` | `label.name` | `base.yaml` |
+| 标签折算 | 区间中位数；年薪÷12；日薪×21.75；时薪×21.75×8 | `label.parse` / `label.annual_months` / `label.workdays_per_month` / `label.hours_per_day` | `base.yaml` |
 | 主指标 / 辅助 | `pr_auc` / `roc_auc`,`brier` | `metrics.primary` / `metrics.secondary` | `base.yaml` |
 | 决策规则 | 验证集 F1 最大 | `decision.rule=threshold_max_f1` | `base.yaml` |
 | 门禁 | tolerance 0.0；slice_gap_max 0.05（待首版报告校准） | `gate.tolerance` / `gate.slice_gap_max` | `base.yaml` |
-| 进模型 / 禁用 / 切片列 | 见文件 | `model_features` / `banned_features` / `slices` | `features.yaml`（A） |
+| 进模型 / 输入字段 / 禁用 / 切片列 | 见文件 | `model_features` / `input_fields` / `banned_features` / `slices` | `features.yaml`（A） |
 
 **变更流程**：口径数字变化时，`docs/design.md` + `docs/adr/` + `configs/` 必须同一次提交；只改一处即视为文档与代码不一致（红线）。A 新需要的 `base.yaml` 键向 B 提，B 加校验，同一提交完成。
 
@@ -156,4 +161,4 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 4. **学历列串列**（117 行为「N个月」）、经验列串列（117 行为「N天/周」）：已按 R5/R6 归一，若后续数据版本激增，需回看采集逻辑。
 5. **正例率 31.2%**，PR-AUC 基线高（0.31），模型提升空间有限；若模型只能到 0.34，要说明是特征信息有限（职位/公司/城市/技能），不是流水线问题。
 6. **日薪/时薪 124 行**按 21.75×8 折算，这是口径假设；若折算方式改变，标签会变，必须改 ADR。
-7. **`base.yaml` 由 B 负责，仍是空文件**：`prepare` 目前需要完整配置才能跑（见第 8 节键表），在 B 补齐前只能用临时配置验证；A 已按上表把需求交给 B。
+7. **`base.yaml` 已由 A 按第 8 节补齐最小可用版**（B 负责后续超参、门禁与质量门槛）：`prepare` 已能一条命令跑通；B 改口径值时仍需与本文、ADR 同一次提交。

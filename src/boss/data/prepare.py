@@ -1,10 +1,10 @@
 """A：prepare 子命令编排（任务 M4 / A8）。
 
-一条命令：读原始 xlsx → 清洗（R1–R9）→ 三条防泄漏断言 → 分层切分 → 写 parquet + manifest。
+一条命令：校验原始 xlsx → 清洗（R1–R9）→ 防泄漏/字段契约断言 → 分层切分 → 写 parquet + manifest。
 口径数字全部来自 configs/，本模块不写死阈值、比例、种子。
 
 命令行只允许覆盖配置文件路径（结构.md 第 5 节约定）。
-当前 configs/base.yaml 由 B 负责，未补齐时本命令会明确报出缺失的键。
+configs/base.yaml 由 B 维护；缺键时明确报出键名，不静默用默认值。
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ import pandas as pd
 import yaml
 
 from boss.data.clean import clean_jobs
+from boss.data.fetch import FetchError, provenance, verify_raw_data
 from boss.data.manifest import (
     build_manifest,
     config_fingerprint,
@@ -33,8 +34,10 @@ from boss.data.schema import (
     assert_no_banned_features,
     load_features_config,
     validate_frame,
+    validate_model_features,
 )
 from boss.data.split import SplitError, split_dataset
+from boss.features.build import build_features
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -43,9 +46,11 @@ REQUIRED_BASE_KEYS: tuple[str, ...] = (
     "paths.processed_dir",
     "paths.manifest",
     "paths.cleaning_log",
+    "label.name",
     "label.salary_threshold_cny",
     "label.annual_months",
     "label.workdays_per_month",
+    "label.hours_per_day",
     "split.train_ratio",
     "split.val_ratio",
     "split.test_ratio",
@@ -105,6 +110,11 @@ def read_raw_data(path: Path) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True, sort=False)
 
 
+def _resolve_stratify_column(value: str, label_name: str) -> str:
+    """允许配置写 `label`（文档口径）或直接写标签列名。"""
+    return label_name if value == "label" else value
+
+
 def prepare(
     base_cfg: Mapping[str, Any],
     features_cfg: Mapping[str, Any],
@@ -119,16 +129,19 @@ def prepare(
     processed_dir = _resolve(_get(base_cfg, "paths.processed_dir"))
     manifest_path = _resolve(_get(base_cfg, "paths.manifest"))
     cleaning_log_path = _resolve(_get(base_cfg, "paths.cleaning_log"))
-    if not raw_path.exists():
-        raise ConfigError(f"原始数据不存在：{raw_path}（按 README 下载并核对 sha256）")
+
+    # A3：先校验原始文件指纹，杜绝「版本换了却继续用旧口径」。
+    raw_sha256 = verify_raw_data(raw_path)
 
     threshold = float(_get(base_cfg, "label.salary_threshold_cny"))
+    label_name = str(_get(base_cfg, "label.name"))
     entity_keys = list(_get(base_cfg, "split.entity_keys"))
 
     features_schema = load_features_config(features_cfg)
+    banned_names = [spec.name for spec in features_schema.banned_features]
     assert_no_banned_features(
-        [spec.source or spec.name for spec in features_schema.model_features],
-        [spec.name for spec in features_schema.banned_features],
+        [spec.source for spec in features_schema.model_features],
+        banned_names,
     )
 
     raw_frame = read_raw_data(raw_path)
@@ -141,16 +154,18 @@ def prepare(
         dedup_keep=str(_get(base_cfg, "clean.dedup_keep")),
         annual_months=int(_get(base_cfg, "label.annual_months")),
         workdays_per_month=float(_get(base_cfg, "label.workdays_per_month")),
+        hours_per_day=float(_get(base_cfg, "label.hours_per_day")),
     )
-    assert_label_consistency(cleaned, threshold)
+    assert_label_consistency(cleaned, threshold, label_col=label_name)
     validate_frame(cleaned, features_schema)
-    report.add(
-        "R10",
-        "防泄漏与字段契约断言",
-        "通过",
-        len(cleaned),
-        "禁用列/实体/标签/字段契约四条断言",
+
+    # 最终模型输入也要过禁用列断言：防止 build_features 自己造出泄漏列。
+    model_input = build_features(cleaned)
+    assert_no_banned_features(
+        [str(c) for c in model_input.columns],
+        banned_names,
     )
+    validate_model_features(model_input, features_schema)
 
     splits = split_dataset(
         cleaned,
@@ -159,9 +174,18 @@ def prepare(
         test_ratio=float(_get(base_cfg, "split.test_ratio")),
         seed=int(_get(base_cfg, "split.seed")),
         entity_keys=entity_keys,
-        stratify_col=str(_get(base_cfg, "split.stratify_by")),
+        stratify_col=_resolve_stratify_column(str(_get(base_cfg, "split.stratify_by")), label_name),
         min_rows_per_split=int(_get(base_cfg, "split.min_rows_per_split")),
         stratify_tolerance=float(_get(base_cfg, "split.stratify_tolerance")),
+    )
+
+    # R10 必须在所有断言（含实体不跨切分）执行完后才记「通过」。
+    report.add(
+        "R10",
+        "防泄漏与字段契约断言",
+        "通过",
+        len(cleaned),
+        "禁用列/实体不跨切分/标签口径/输入字段/模型列五条断言",
     )
 
     processed_dir.mkdir(parents=True, exist_ok=True)
@@ -177,21 +201,25 @@ def prepare(
             "path": raw_path.relative_to(REPO_ROOT).as_posix()
             if raw_path.is_relative_to(REPO_ROOT)
             else str(raw_path),
-            "sha256": sha256_file(raw_path),
+            "sha256": raw_sha256,
             "rows": len(raw_frame),
             "sheets": {str(k): int(v) for k, v in sheet_rows.items()},
         },
+        provenance=provenance(raw_path),
         splits=splits,
         split_hashes=split_hashes,
         label={
-            "name": "high_salary",
+            "name": label_name,
             "threshold_cny": threshold,
             "parse": "range_midpoint",
             "annual_months": int(_get(base_cfg, "label.annual_months")),
             "workdays_per_month": float(_get(base_cfg, "label.workdays_per_month")),
+            "hours_per_day": float(_get(base_cfg, "label.hours_per_day")),
             "include_bonus": False,
         },
         entity_keys=entity_keys,
+        model_features=[spec.name for spec in features_schema.model_features],
+        input_fields=[spec.name for spec in features_schema.input_fields],
         config_fp=config_fingerprint([base_config_path, features_config_path]),
         features_fp=sha256_file(features_config_path),
         cleaning=report,
@@ -200,25 +228,20 @@ def prepare(
 
     cleaning_log_path.parent.mkdir(parents=True, exist_ok=True)
     cleaning_log_path.write_text(
-        json.dumps(report.to_dict(), ensure_ascii=False, indent=2, sort_keys=True)
-        + "\n",
+        json.dumps(report.to_dict(), ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     return manifest
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="boss prepare", description="清洗、切分并生成 manifest"
-    )
+    parser = argparse.ArgumentParser(prog="boss prepare", description="清洗、切分并生成 manifest")
     parser.add_argument(
         "--config",
         default="configs/base.yaml",
         help="配置文件路径（只覆盖路径，不改口径）",
     )
-    parser.add_argument(
-        "--features", default="configs/features.yaml", help="特征清单路径"
-    )
+    parser.add_argument("--features", default="configs/features.yaml", help="特征清单路径")
     args = parser.parse_args(argv)
 
     base_config_path = _resolve(args.config)
@@ -232,7 +255,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             base_config_path=base_config_path,
             features_config_path=features_config_path,
         )
-    except (ConfigError, SchemaError, LeakageError, SplitError) as exc:
+    except (ConfigError, SchemaError, LeakageError, SplitError, FetchError) as exc:
         print(f"[prepare] 失败：{exc}", file=sys.stderr)
         return 2
 

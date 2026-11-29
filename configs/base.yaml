@@ -1,0 +1,42 @@
+# 全部口径数字（唯一真相，负责人：B；A 的 prepare 只读）
+# 规则：代码里不出现这些数字；改口径时 docs/design.md + ADR + 本文件同一次提交。
+
+paths:
+  raw_data: data/raw/boss直聘数据.xlsx
+  processed_dir: data/processed
+  manifest: data/manifest.json
+  cleaning_log: data/processed/cleaning_log.json
+
+label:
+  name: high_salary
+  salary_threshold_cny: 15000        # 月薪中位数 >= 15000 元判为正例
+  parse: range_midpoint              # 区间取中位数
+  annual_months: 12                  # 年薪 ÷ 12
+  workdays_per_month: 21.75          # 日薪 × 21.75 个工作日
+  hours_per_day: 8                   # 时薪 × 21.75 天 × 8 小时
+  include_bonus: false               # 「·13薪」不折算进月薪
+
+split:
+  train_ratio: 0.70
+  val_ratio: 0.15
+  test_ratio: 0.15
+  seed: 42
+  entity_keys: [公司名称, 职位, 地区]
+  stratify_by: label                 # 解析为 label.name，即 high_salary
+  stratify_tolerance: 0.02
+  min_rows_per_split: 500
+
+clean:
+  dedup_keep: first                  # 无时间字段，按文件顺序保留首条
+
+metrics:
+  primary: pr_auc                    # sklearn average_precision_score
+  secondary: [roc_auc, brier]
+
+decision:
+  rule: threshold_max_f1             # 验证集上按 F1 最大选阈值
+  search: val
+
+gate:
+  tolerance: 0.0                     # 新模型主指标 >= 现任 champion - tolerance
+  slice_gap_max: 0.05                # 最差切片与整体差距上限（首版报告后校准）

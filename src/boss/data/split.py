@@ -29,9 +29,9 @@ def split_dataset(
     test_ratio: float,
     seed: int,
     entity_keys: Sequence[str],
-    stratify_col: str | None = None,
-    min_rows_per_split: int = 1,
-    stratify_tolerance: float = 0.02,
+    stratify_col: str,
+    min_rows_per_split: int,
+    stratify_tolerance: float,
 ) -> dict[str, pd.DataFrame]:
     """按比例切分；若给 stratify_col 则按该列分层。
 
@@ -45,13 +45,13 @@ def split_dataset(
     if abs(total - 1.0) > 1e-6:
         raise SplitError(f"三个切分比例之和必须为 1，当前为 {total}")
 
-    if stratify_col is not None and stratify_col not in df.columns:
+    if stratify_col not in df.columns:
         raise SchemaError(f"stratify_by 指定的列不存在：{stratify_col}")
 
     if len(df) < 3 * min_rows_per_split:
         raise SplitError(f"总行数 {len(df)} 不足以让每份至少 {min_rows_per_split} 行")
 
-    strat = df[stratify_col].to_numpy() if stratify_col is not None else None
+    strat = df[stratify_col].to_numpy()
     indices = np.arange(len(df))
 
     heldout_ratio = val_ratio + test_ratio
@@ -62,7 +62,7 @@ def split_dataset(
         shuffle=True,
         stratify=strat,
     )
-    held_strat = strat[held_idx] if strat is not None else None
+    held_strat = strat[held_idx]
     val_idx, test_idx = train_test_split(
         held_idx,
         test_size=test_ratio / heldout_ratio,
@@ -77,18 +77,16 @@ def split_dataset(
         "test": df.iloc[np.sort(test_idx)].reset_index(drop=True),
     }
 
-    overall_rate = float(df[stratify_col].mean()) if stratify_col is not None else None
+    overall_rate = float(df[stratify_col].mean())
     for name, frame in splits.items():
         if len(frame) < min_rows_per_split:
+            raise SplitError(f"{name} 只有 {len(frame)} 行，低于下限 {min_rows_per_split}")
+        rate = float(frame[stratify_col].mean())
+        if abs(rate - overall_rate) > stratify_tolerance:
             raise SplitError(
-                f"{name} 只有 {len(frame)} 行，低于下限 {min_rows_per_split}"
+                f"{name} 正例率 {rate:.4f} 与整体 {overall_rate:.4f} "
+                f"相差超过容差 {stratify_tolerance}"
             )
-        if overall_rate is not None:
-            rate = float(frame[stratify_col].mean())
-            if abs(rate - overall_rate) > stratify_tolerance:
-                raise SplitError(
-                    f"{name} 正例率 {rate:.4f} 与整体 {overall_rate:.4f} 相差超过容差 {stratify_tolerance}"
-                )
 
     assert_entities_disjoint(splits, entity_keys)
     return splits

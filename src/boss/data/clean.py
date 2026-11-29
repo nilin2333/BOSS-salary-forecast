@@ -15,8 +15,6 @@ from typing import Any
 
 import pandas as pd
 
-DEFAULT_ENTITY_KEYS: tuple[str, ...] = ("公司名称", "职位", "地区")
-
 # 薪资文本：数字 + 可选单位（万/K/千）。区间用中位数，忽略「·13薪」。
 _NUM_UNIT = re.compile(r"(\d+(?:\.\d+)?)\s*(万|[kK]|千)?")
 _EXP_DAYS_PER_WEEK = re.compile(r"\d+天/周")
@@ -75,7 +73,10 @@ class CleanRule:
 
     @property
     def log_line(self) -> str:
-        return f"[{self.rule_id}] {self.description}｜{self.action}｜影响 {self.affected_rows} 行：{self.detail}"
+        return (
+            f"[{self.rule_id}] {self.description}｜{self.action}｜"
+            f"影响 {self.affected_rows} 行：{self.detail}"
+        )
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -102,9 +103,7 @@ class CleanReport:
         affected_rows: int,
         detail: str = "",
     ) -> None:
-        self.rules.append(
-            CleanRule(rule_id, description, action, int(affected_rows), detail)
-        )
+        self.rules.append(CleanRule(rule_id, description, action, int(affected_rows), detail))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -127,16 +126,17 @@ def _unit_multiplier(unit: str) -> float | None:
 def parse_monthly_salary(
     text: object,
     *,
-    annual_months: int = 12,
-    workdays_per_month: float = 21.75,
+    annual_months: int,
+    workdays_per_month: float,
+    hours_per_day: float,
 ) -> float:
     """把薪资文本解析为月薪中位数（元）。
 
     规则（design.md 3.2）：
     - 区间取中位数；「·13薪」等年终奖不折算进月薪；
     - 单位：K/千 = 1000，万 = 10000；
-    - 周期：年薪 ÷ annual_months，日薪 × workdays_per_month，时薪 × 工作日 × 8。
-    解析失败返回 NaN。
+    - 周期：年薪 ÷ annual_months，日薪 × workdays_per_month，时薪 × 工作日 × hours_per_day。
+    解析失败返回 NaN。三个折算参数必须由调用方从 base.yaml 传入，本函数不设默认值。
     """
     if not isinstance(text, str):
         return float("nan")
@@ -167,7 +167,7 @@ def parse_monthly_salary(
     if "天" in base or "日" in base:
         return midpoint * workdays_per_month
     if "时" in base:
-        return midpoint * workdays_per_month * 8
+        return midpoint * workdays_per_month * hours_per_day
     return midpoint
 
 
@@ -208,8 +208,8 @@ def _require_columns(df: pd.DataFrame, columns: Sequence[str]) -> None:
 def dedupe_jobs(
     df: pd.DataFrame,
     *,
-    entity_keys: Sequence[str] = DEFAULT_ENTITY_KEYS,
-    keep: str = "first",
+    entity_keys: Sequence[str],
+    keep: str,
 ) -> pd.DataFrame:
     """按实体键去重（R2）。数据无时间字段，keep 只能是 first/last。"""
     if keep not in ("first", "last"):
@@ -222,10 +222,11 @@ def clean_jobs(
     df: pd.DataFrame,
     *,
     salary_threshold_cny: float,
-    entity_keys: Sequence[str] = DEFAULT_ENTITY_KEYS,
-    dedup_keep: str = "first",
-    annual_months: int = 12,
-    workdays_per_month: float = 21.75,
+    entity_keys: Sequence[str],
+    dedup_keep: str,
+    annual_months: int,
+    workdays_per_month: float,
+    hours_per_day: float,
 ) -> tuple[pd.DataFrame, CleanReport]:
     """按 R1–R9 清洗并生成标签。
 
@@ -238,9 +239,7 @@ def clean_jobs(
 
     # R1：合并三个 sheet（调用方 concat，这里只记录）
     sheets = (
-        sorted(work["source_sheet"].dropna().unique().tolist())
-        if "source_sheet" in work
-        else []
+        sorted(work["source_sheet"].dropna().unique().tolist()) if "source_sheet" in work else []
     )
     report.add("R1", "合并 sheet", "保留", raw_rows, f"sheets={sheets}")
 
@@ -249,7 +248,7 @@ def clean_jobs(
     report.add(
         "R2",
         f"按实体键去重 {list(entity_keys)}",
-        "删除后保留首条",
+        f"删除后保留{'首条' if dedup_keep == 'first' else '末条'}",
         raw_rows - len(work),
         f"剩余 {len(work)} 行",
     )
@@ -262,16 +261,17 @@ def clean_jobs(
         bad = high.notna() & low.notna() & (high < low)
         dropped_r3 = int(bad.sum())
         work = work.loc[~bad].copy()
-    report.add(
-        "R3", "删除「最高 < 最低」的坏行", "删除", dropped_r3, f"剩余 {len(work)} 行"
-    )
+    report.add("R3", "删除「最高 < 最低」的坏行", "删除", dropped_r3, f"剩余 {len(work)} 行")
 
     # R4：薪资文本 → 月薪中位数；解析失败即删除（标签不可得）
     if "薪酬" not in work.columns:
         raise KeyError("缺少「薪酬」列，无法构造标签")
     work["monthly_salary"] = work["薪酬"].map(
         lambda t: parse_monthly_salary(
-            t, annual_months=annual_months, workdays_per_month=workdays_per_month
+            t,
+            annual_months=annual_months,
+            workdays_per_month=workdays_per_month,
+            hours_per_day=hours_per_day,
         )
     )
     unparsed = work["monthly_salary"].isna() | (work["monthly_salary"] <= 0)
@@ -293,9 +293,7 @@ def clean_jobs(
         work["学历要求"] = normalized
     else:
         changed_r5 = 0
-    report.add(
-        "R5", "学历要求「N个月」归一为未知", "改值不删行", changed_r5, "采集串列修复"
-    )
+    report.add("R5", "学历要求「N个月」归一为未知", "改值不删行", changed_r5, "采集串列修复")
 
     # R6：经验段归一（「N天/周」→ 实习，应届/1年以内 → 应届/1年内）
     if "工作经验" in work.columns:
@@ -327,18 +325,14 @@ def clean_jobs(
     )
 
     # R8：标签
-    work["high_salary"] = (work["monthly_salary"] >= salary_threshold_cny).astype(
-        "int8"
-    )
+    work["high_salary"] = (work["monthly_salary"] >= salary_threshold_cny).astype("int8")
     positives = int(work["high_salary"].sum())
     report.add(
         "R8",
         f"构造标签 monthly_salary >= {salary_threshold_cny:g}",
         "新增列 high_salary",
         len(work),
-        f"正例 {positives} 条，正例率 {positives / len(work):.2%}"
-        if len(work)
-        else "空表",
+        f"正例 {positives} 条，正例率 {positives / len(work):.2%}" if len(work) else "空表",
     )
 
     # R9：删除薪资原始列（标签已生成，原始列留在数据里只会诱发泄漏）

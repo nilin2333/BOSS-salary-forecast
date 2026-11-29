@@ -1,8 +1,16 @@
 """A：build_features 单测（合成数据，不读真实 data/）。"""
 
-import pandas as pd
+from pathlib import Path
 
+import pandas as pd
+import pytest
+import yaml
+
+from boss.data.schema import SchemaError, assert_no_banned_features, load_features_config
 from boss.features.build import MODEL_COLUMNS, build_features
+from boss.features.names import readable_names
+
+FEATURES_YAML = Path(__file__).resolve().parents[2] / "configs" / "features.yaml"
 
 
 def _frame() -> pd.DataFrame:
@@ -49,3 +57,29 @@ def test_categorical_passthrough() -> None:
 
 def test_build_features_is_deterministic() -> None:
     assert build_features(_frame()).equals(build_features(_frame()))
+
+
+def test_features_yaml_is_single_source_of_model_columns() -> None:
+    """features.yaml 的 model_features 必须与代码输出列、可读名逐列一致。"""
+    raw = yaml.safe_load(FEATURES_YAML.read_text(encoding="utf-8"))
+    config = load_features_config(raw)
+
+    assert [spec.name for spec in config.model_features] == list(MODEL_COLUMNS)
+    assert [spec.label for spec in config.model_features] == readable_names(MODEL_COLUMNS)
+
+
+def test_build_features_output_has_no_banned_columns() -> None:
+    raw = yaml.safe_load(FEATURES_YAML.read_text(encoding="utf-8"))
+    config = load_features_config(raw)
+    features = build_features(_frame())
+
+    assert_no_banned_features(
+        [str(c) for c in features.columns],
+        [spec.name for spec in config.banned_features],
+    )
+
+
+def test_build_features_reports_missing_source_column() -> None:
+    frame = _frame().drop(columns=["福利"])
+    with pytest.raises(SchemaError, match="缺少原始列"):
+        build_features(frame)

@@ -5,7 +5,8 @@
 2. 同一实体 `(公司名称, 职位, 地区)` 不得跨切分；
 3. 标签必须与月薪阈值口径一致（防止手改标签/口径漂移）。
 
-数据没有时间字段，原计划的「特征时间 ≤ 预测时点」断言不适用，理由见 docs/adr/0001-split.md。
+数据没有时间字段，原计划的「特征时间 ≤ 预测时点」断言不适用：
+任务书扩展项允许「实体不跨切分」作为防泄漏证据，理由见 docs/adr/0001-split.md。
 """
 
 from __future__ import annotations
@@ -47,19 +48,19 @@ class LeakageError(RuntimeError):
         columns: Sequence[str] | None = None,
         rows: Sequence[object] | None = None,
     ) -> None:
-        parts = [f"[{rule}] {detail}"]
-        if columns:
-            parts.append(f"列={list(columns)}")
-        if rows:
-            sample = list(rows)[:10]
-            parts.append(f"样例={sample}")
-        super().__init__("；".join(parts))
         self.rule = rule
+        self.columns: list[str] = [str(c) for c in (columns or [])]
+        self.rows: list[object] = list(rows or [])
+
+        parts = [f"[{rule}] {detail}"]
+        if self.columns:
+            parts.append(f"列={self.columns}")
+        if self.rows:
+            parts.append(f"样例={self.rows[:10]}")
+        super().__init__("；".join(parts))
 
 
-def assert_columns_present(
-    df: pd.DataFrame, required: Sequence[str], *, what: str
-) -> None:
+def assert_columns_present(df: pd.DataFrame, required: Sequence[str], *, what: str) -> None:
     missing = [c for c in required if c not in df.columns]
     if missing:
         raise SchemaError(f"{what} 缺少列 {missing}；实际列 {list(df.columns)}")
@@ -119,7 +120,11 @@ def assert_label_consistency(
     label_col: str = "high_salary",
     salary_col: str = "monthly_salary",
 ) -> None:
-    """标签必须严格等于「月薪中位数 >= 阈值」，不允许手工改标签。"""
+    """标签必须严格等于「月薪中位数 >= 阈值」，不允许手工改标签。
+
+    先检查标签原始取值只能是 0/1，再用 astype 比较：
+    否则 1.9 / 0.9 这类小数会被静默截断成 1 / 0，把脏标签放过去。
+    """
     assert_columns_present(df, [label_col, salary_col], what="标签一致性检查")
     if df[salary_col].isna().any():
         bad_rows = df.index[df[salary_col].isna()].tolist()
@@ -130,8 +135,18 @@ def assert_label_consistency(
             rows=bad_rows,
         )
 
+    raw_labels = df[label_col]
+    invalid = raw_labels.isna() | ~raw_labels.isin([0, 1])
+    if bool(invalid.any()):
+        raise LeakageError(
+            "标签口径",
+            f"{label_col} 的取值只能为 0/1，出现非整数或缺失值",
+            columns=[label_col],
+            rows=df.index[invalid].tolist(),
+        )
+
     expected = (df[salary_col].astype("float64") >= threshold_cny).astype("int8")
-    actual = df[label_col].astype("int8")
+    actual = raw_labels.astype("int8")
     mismatch = expected != actual
     if bool(mismatch.any()):
         raise LeakageError(
@@ -147,11 +162,12 @@ def assert_label_consistency(
 # ---------------------------------------------------------------------------
 
 
-class FeatureSpec(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class InputFieldSpec(BaseModel):
+    """预测时点可得的原始字段；required 只表示「列必须存在」。"""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     name: str
-    source: str | None = None
     dtype: str
     required: bool = True
     label: str | None = None
@@ -159,15 +175,27 @@ class FeatureSpec(BaseModel):
     note: str | None = None
 
 
+class FeatureSpec(BaseModel):
+    """build_features 的输出列，即真正进模型的列。"""
+
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    name: str
+    source: str
+    dtype: str
+    label: str
+    note: str | None = None
+
+
 class BannedSpec(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     name: str
     reason: str
 
 
 class SliceSpec(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
     source: str
     label: str | None = None
@@ -178,8 +206,9 @@ class SliceSpec(BaseModel):
 class FeaturesConfig(BaseModel):
     """features.yaml 的结构契约；extra="forbid" 让拼错的键当场报错。"""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", strict=True)
 
+    input_fields: list[InputFieldSpec]
     model_features: list[FeatureSpec]
     banned_features: list[BannedSpec]
     slices: dict[str, SliceSpec]
@@ -188,65 +217,114 @@ class FeaturesConfig(BaseModel):
 ALLOWED_DTYPES = {"string", "categorical", "int"}
 
 
+def _duplicates(names: Sequence[str]) -> list[str]:
+    return sorted({name for name in names if names.count(name) > 1})
+
+
 def load_features_config(raw: Mapping[str, Any]) -> FeaturesConfig:
     try:
         config = FeaturesConfig.model_validate(raw)
     except ValidationError as exc:
-        raise SchemaError(
-            f"features.yaml 不符合 schema（检查键名/结构）：{exc}"
-        ) from exc
+        raise SchemaError(f"features.yaml 不符合 schema（检查键名/结构/类型）：{exc}") from exc
 
-    bad_dtypes = [
-        f.name for f in config.model_features if f.dtype not in ALLOWED_DTYPES
-    ]
+    bad_dtypes: list[str] = []
+    for spec in config.input_fields:
+        if spec.dtype not in ALLOWED_DTYPES:
+            bad_dtypes.append(f"{spec.name}:{spec.dtype}")
+    for feature in config.model_features:
+        if feature.dtype not in ALLOWED_DTYPES:
+            bad_dtypes.append(f"{feature.name}:{feature.dtype}")
     if bad_dtypes:
         raise SchemaError(
             f"features.yaml 的 dtype 非法：{bad_dtypes}；允许 {sorted(ALLOWED_DTYPES)}"
         )
 
-    names = [f.name for f in config.model_features]
-    duplicates = sorted({name for name in names if names.count(name) > 1})
-    if duplicates:
-        raise SchemaError(f"features.yaml 的 model_features 有重复 name：{duplicates}")
+    for section, names in (
+        ("input_fields", [f.name for f in config.input_fields]),
+        ("model_features", [f.name for f in config.model_features]),
+        ("banned_features", [f.name for f in config.banned_features]),
+    ):
+        duplicates = _duplicates(names)
+        if duplicates:
+            raise SchemaError(f"features.yaml 的 {section} 有重复 name：{duplicates}")
+
+    input_names = {f.name for f in config.input_fields}
+    bad_sources = [
+        f"{spec.name} -> {spec.source}"
+        for spec in config.model_features
+        if spec.source not in input_names
+    ]
+    if bad_sources:
+        raise SchemaError(f"model_features 的 source 必须来自 input_fields：{bad_sources}")
+
+    allowed_by_field = {f.name: set(f.allowed) for f in config.input_fields if f.allowed}
+    for slice_name, slice_spec in config.slices.items():
+        if slice_spec.source not in input_names:
+            raise SchemaError(
+                f"slices.{slice_name}.source={slice_spec.source} 不在 input_fields 中"
+            )
+        allowed = allowed_by_field.get(slice_spec.source)
+        if allowed is None:
+            continue
+        grouped = {value for values in slice_spec.groups.values() for value in values}
+        ungrouped = sorted(allowed - grouped)
+        unknown = sorted(grouped - allowed)
+        if ungrouped or unknown:
+            raise SchemaError(
+                f"slices.{slice_name} 未覆盖/越界 source={slice_spec.source} 的 allowed："
+                f"未覆盖 {ungrouped}，越界 {unknown}"
+            )
     return config
 
 
-def validate_frame(
-    df: pd.DataFrame,
-    config: FeaturesConfig,
-    *,
-    allow_missing_optional: bool = False,
-) -> None:
-    """按 features.yaml 校验数据：列存在、dtype 相符、分类值在 allowed 内。
+def _is_string_like(series: pd.Series) -> bool:
+    non_null = series.dropna()
+    if not len(non_null):
+        return True
+    return bool(non_null.map(lambda v: isinstance(v, str)).all())
+
+
+def validate_frame(df: pd.DataFrame, config: FeaturesConfig) -> None:
+    """按 features.yaml 的 input_fields 校验清洗后的数据。
 
     coerce=False：只检查，不做任何 astype 或填充；类型不对就抛 SchemaError。
     """
-    for spec in config.model_features:
-        source = spec.source or spec.name
-        if source not in df.columns:
-            if spec.required or not allow_missing_optional:
-                raise SchemaError(
-                    f"数据缺少特征列「{source}」（features.yaml 的 {spec.name}）"
-                )
+    for spec in config.input_fields:
+        if spec.name not in df.columns:
+            raise SchemaError(f"数据缺少输入列「{spec.name}」")
+        if not spec.required and df[spec.name].isna().all():
             continue
 
-        series = df[source]
-        non_null = series.dropna()
+        series = df[spec.name]
+        if spec.dtype in ("string", "categorical") and not _is_string_like(series):
+            bad = series.dropna()[~series.dropna().map(lambda v: isinstance(v, str))]
+            raise SchemaError(
+                f"列「{spec.name}」应为字符串，实际出现类型 "
+                f"{sorted({type(v).__name__ for v in bad})[:5]}"
+            )
+        if spec.dtype == "int" and not pd.api.types.is_integer_dtype(series):
+            raise SchemaError(f"列「{spec.name}」应为整数 dtype，实际为 {series.dtype}")
 
-        if spec.dtype in ("string", "categorical") and len(non_null):
-            bad_type = non_null[~non_null.map(lambda v: isinstance(v, str))]
-            if len(bad_type):
-                raise SchemaError(
-                    f"列「{source}」应为字符串，实际出现类型 {sorted({type(v).__name__ for v in bad_type})[:5]}"
-                )
-        elif spec.dtype == "int" and not pd.api.types.is_integer_dtype(series):
-            raise SchemaError(f"列「{source}」应为整数 dtype，实际为 {series.dtype}")
-
-        if spec.allowed and len(non_null):
+        if spec.allowed:
             allowed = set(spec.allowed)
+            non_null = series.dropna()
             bad_values = non_null[~non_null.astype(str).isin(allowed)]
             if len(bad_values):
                 sample = sorted(set(bad_values.astype(str)))[:5]
                 raise SchemaError(
-                    f"列「{source}」出现允许集合外的值：{sample}；允许集合见 features.yaml"
+                    f"列「{spec.name}」出现允许集合外的值：{sample}；允许集合见 features.yaml"
                 )
+
+
+def validate_model_features(df: pd.DataFrame, config: FeaturesConfig) -> None:
+    """build_features 的输出必须与 model_features 名称、顺序、类型完全一致。"""
+    expected = [spec.name for spec in config.model_features]
+    actual = [str(c) for c in df.columns]
+    if actual != expected:
+        raise SchemaError(f"模型输入列与 features.yaml 不一致：期望 {expected}，实际 {actual}")
+    for spec in config.model_features:
+        series = df[spec.name]
+        if spec.dtype == "int" and not pd.api.types.is_integer_dtype(series):
+            raise SchemaError(f"模型列「{spec.name}」应为整数 dtype，实际为 {series.dtype}")
+        if spec.dtype in ("string", "categorical") and not _is_string_like(series):
+            raise SchemaError(f"模型列「{spec.name}」应为字符串 dtype")
