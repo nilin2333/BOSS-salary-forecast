@@ -1,0 +1,353 @@
+{
+  "baseline_model": "dummy",
+  "config_fingerprint": "a4c6b214b928787d1dcf082f620b56b53e6a4fcb35351345ba05b3cac91b1365",
+  "data_fingerprint": "",
+  "dataset": {
+    "label": "high_salary",
+    "test": {
+      "positive_rate": 0.668,
+      "rows": 250
+    },
+    "train": {
+      "positive_rate": 0.705556,
+      "rows": 900
+    },
+    "val": {
+      "positive_rate": 0.688,
+      "rows": 250
+    }
+  },
+  "decision_rule": "threshold_max_f1",
+  "explain_compare": {
+    "background_samples": 200,
+    "background_seed": 42,
+    "permutation_top5": [
+      "is_senior",
+      "experience",
+      "city",
+      "title_len",
+      "is_intern"
+    ],
+    "rows": [
+      {
+        "feature": "is_senior",
+        "mean_abs_shap": 3.77266,
+        "permutation_mean": 0.130356,
+        "permutation_rank": 1,
+        "readable": "是否高级/资深岗",
+        "shap_rank": 1
+      },
+      {
+        "feature": "experience",
+        "mean_abs_shap": 3.574043,
+        "permutation_mean": 0.087954,
+        "permutation_rank": 2,
+        "readable": "工作经验",
+        "shap_rank": 2
+      },
+      {
+        "feature": "city",
+        "mean_abs_shap": 1.707428,
+        "permutation_mean": 0.01841,
+        "permutation_rank": 3,
+        "readable": "城市",
+        "shap_rank": 3
+      },
+      {
+        "feature": "title_len",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 4,
+        "readable": "职位名称长度",
+        "shap_rank": 4
+      },
+      {
+        "feature": "is_intern",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 5,
+        "readable": "是否实习岗",
+        "shap_rank": 5
+      },
+      {
+        "feature": "is_architect",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 6,
+        "readable": "是否架构岗",
+        "shap_rank": 6
+      },
+      {
+        "feature": "company_type",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 7,
+        "readable": "公司类型",
+        "shap_rank": 7
+      },
+      {
+        "feature": "is_urgent",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 8,
+        "readable": "是否急招",
+        "shap_rank": 8
+      },
+      {
+        "feature": "company_size",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 9,
+        "readable": "公司规模",
+        "shap_rank": 9
+      },
+      {
+        "feature": "education",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 10,
+        "readable": "学历要求",
+        "shap_rank": 10
+      },
+      {
+        "feature": "skill_count",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 11,
+        "readable": "技能标签数量",
+        "shap_rank": 11
+      },
+      {
+        "feature": "benefit_count",
+        "mean_abs_shap": 0.0,
+        "permutation_mean": 0.0,
+        "permutation_rank": 12,
+        "readable": "福利项数量",
+        "shap_rank": 12
+      }
+    ],
+    "sample_rows": 300,
+    "shap_top5": [
+      "is_senior",
+      "experience",
+      "city",
+      "title_len",
+      "is_intern"
+    ],
+    "top5_overlap": [
+      "city",
+      "experience",
+      "is_intern",
+      "is_senior",
+      "title_len"
+    ]
+  },
+  "models": {
+    "dummy": {
+      "decision": {
+        "f1": 0.815166,
+        "grid": 100,
+        "rule": "threshold_max_f1",
+        "threshold": 0.0
+      },
+      "kind": "基线",
+      "slices": {
+        "city_tier": {
+          "column": "city",
+          "groups": {
+            "一线": {
+              "positive_rate": 0.823529,
+              "pr_auc": 0.845685,
+              "rows": 102
+            },
+            "二线": {
+              "positive_rate": 0.58,
+              "pr_auc": 0.579201,
+              "rows": 50
+            },
+            "新一线": {
+              "positive_rate": 0.55102,
+              "pr_auc": 0.572272,
+              "rows": 98
+            }
+          }
+        },
+        "experience_segment": {
+          "column": "experience",
+          "groups": {
+            "1-3年": {
+              "positive_rate": 0.512195,
+              "pr_auc": 0.51042,
+              "rows": 82
+            },
+            "3-5年": {
+              "positive_rate": 0.561224,
+              "pr_auc": 0.574669,
+              "rows": 98
+            },
+            "5-10年": {
+              "positive_rate": 1.0,
+              "pr_auc": 1.0,
+              "rows": 70
+            }
+          }
+        }
+      },
+      "test_metrics": {
+        "brier": 0.404,
+        "f1": 0.800959,
+        "pr_auc": 0.682129,
+        "precision": 0.668,
+        "recall": 1.0,
+        "roc_auc": 0.53095
+      },
+      "val_metrics": {
+        "brier": 0.416,
+        "f1": 0.815166,
+        "pr_auc": 0.691675,
+        "precision": 0.688,
+        "recall": 1.0,
+        "roc_auc": 0.508497
+      }
+    },
+    "histgb": {
+      "decision": {
+        "f1": 1.0,
+        "grid": 100,
+        "rule": "threshold_max_f1",
+        "threshold": 0.010101
+      },
+      "kind": "树模型",
+      "slices": {
+        "city_tier": {
+          "column": "city",
+          "groups": {
+            "一线": {
+              "positive_rate": 0.823529,
+              "pr_auc": 1.0,
+              "rows": 102
+            },
+            "二线": {
+              "positive_rate": 0.58,
+              "pr_auc": 1.0,
+              "rows": 50
+            },
+            "新一线": {
+              "positive_rate": 0.55102,
+              "pr_auc": 1.0,
+              "rows": 98
+            }
+          }
+        },
+        "experience_segment": {
+          "column": "experience",
+          "groups": {
+            "1-3年": {
+              "positive_rate": 0.512195,
+              "pr_auc": 1.0,
+              "rows": 82
+            },
+            "3-5年": {
+              "positive_rate": 0.561224,
+              "pr_auc": 1.0,
+              "rows": 98
+            },
+            "5-10年": {
+              "positive_rate": 1.0,
+              "pr_auc": 1.0,
+              "rows": 70
+            }
+          }
+        }
+      },
+      "test_metrics": {
+        "brier": 0.0,
+        "f1": 1.0,
+        "pr_auc": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "roc_auc": 1.0
+      },
+      "val_metrics": {
+        "brier": 0.0,
+        "f1": 1.0,
+        "pr_auc": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "roc_auc": 1.0
+      }
+    },
+    "logistic": {
+      "decision": {
+        "f1": 1.0,
+        "grid": 100,
+        "rule": "threshold_max_f1",
+        "threshold": 0.10101
+      },
+      "kind": "线性",
+      "slices": {
+        "city_tier": {
+          "column": "city",
+          "groups": {
+            "一线": {
+              "positive_rate": 0.823529,
+              "pr_auc": 1.0,
+              "rows": 102
+            },
+            "二线": {
+              "positive_rate": 0.58,
+              "pr_auc": 1.0,
+              "rows": 50
+            },
+            "新一线": {
+              "positive_rate": 0.55102,
+              "pr_auc": 1.0,
+              "rows": 98
+            }
+          }
+        },
+        "experience_segment": {
+          "column": "experience",
+          "groups": {
+            "1-3年": {
+              "positive_rate": 0.512195,
+              "pr_auc": 1.0,
+              "rows": 82
+            },
+            "3-5年": {
+              "positive_rate": 0.561224,
+              "pr_auc": 1.0,
+              "rows": 98
+            },
+            "5-10年": {
+              "positive_rate": 1.0,
+              "pr_auc": 1.0,
+              "rows": 70
+            }
+          }
+        }
+      },
+      "test_metrics": {
+        "brier": 0.001826,
+        "f1": 1.0,
+        "pr_auc": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "roc_auc": 1.0
+      },
+      "val_metrics": {
+        "brier": 0.001497,
+        "f1": 1.0,
+        "pr_auc": 1.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "roc_auc": 1.0
+      }
+    }
+  },
+  "primary_metric": "pr_auc",
+  "secondary_metrics": [
+    "roc_auc",
+    "brier"
+  ]
+}
