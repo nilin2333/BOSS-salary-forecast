@@ -66,7 +66,7 @@
 
 - **预测时点**：岗位发布后、求职者在岗位列表/推荐页做筛选时，先给出「是否高薪」的概率排序。本项目是**离线教学型二分类**，不宣称线上收益；只使用发布时已填写的结构化字段，不读取任何薪资字段。
 - **绝对不可用**：`薪酬/薪水/最低/最高/平均/最低薪水/最高薪水/结转_1/结转_2`——它们是标签的来源或中间产物，属目标泄漏，已列入 `features.yaml` 的 `banned_features`，并在 R9 从处理后数据中物理删除。
-- **关键事实：数据里没有任何时间字段**。20 列逐列检查，没有发布时间、更新时间、抓取时间。因此**时间切分方案不成立**，退化为**按标签分层随机切分** 70% / 15% / 15%（`split.train_ratio` / `val_ratio` / `test_ratio`、`split.stratify_by=label` 解析为 `label.name=high_salary`、`split.seed=42`）。
+- **关键事实：数据里没有任何时间字段**。20 列逐列检查，没有发布时间、更新时间、抓取时间。因此**时间切分方案不成立**，退化为**按标签分层随机切分** 70% / 15% / 15%（`split.train_ratio` / `val_ratio` / `test_ratio`、`split.stratify_by=high_salary`（也接受口径别名 `label`）、`split.seed=42`）。
   - 这不是「有时间维度却随机切分」：时间维度不存在，取舍与代价写在 `adr/0001-split.md`。**代价必须承认**：随机切分会让指标偏乐观，无法回答「上线后遇到新岗位效果如何」。
   - 实测切分：train 6,402（31.19%）/ val 1,372（31.20%）/ test 1,372（31.20%），差 ≤ `split.stratify_tolerance=0.02`，每份 ≥ `split.min_rows_per_split=500`。
 - **实体约束**：`(公司名称, 职位, 地区)` 不跨切分（R2 去重后天然成立，再由断言复核，实测交集为 0）。**公司允许跨切分**：7,748 家公司里 33 家岗位 >5 条，公司名有别名（「华为/华为技术有限公司/西安华为」），分组收益小、副作用大，理由见 ADR 0001。
@@ -138,7 +138,7 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 | 口径 | 取值 | 配置键 | 归属 |
 |---|---|---|---|
 | 切分比例 | 0.70 / 0.15 / 0.15 | `split.train_ratio` / `val_ratio` / `test_ratio` | `base.yaml`（B） |
-| 切分方式 | 按标签分层 | `split.stratify_by=label` | `base.yaml` |
+| 切分方式 | 按标签分层 | `split.stratify_by=high_salary` | `base.yaml` |
 | 随机种子 | 42 | `split.seed` | `base.yaml` |
 | 实体键 | `公司名称,职位,地区` | `split.entity_keys` | `base.yaml` |
 | 重复处理 | 保留首条 | `clean.dedup_keep=first` | `base.yaml` |

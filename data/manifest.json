@@ -84,7 +84,7 @@
     ],
     "total_input_rows": 15897
   },
-  "config_fingerprint": "d05534f8728c180972081f3f36a9b8bb2c304a901440b2814393b4e2fc896c47",
+  "config_fingerprint": "7a5f33196755655f4f5f38876fe3b49cd0568c4758aa7570b6d51f2588313ae5",
   "dataset": "boss-high-salary",
   "entity_keys": [
     "公司名称",

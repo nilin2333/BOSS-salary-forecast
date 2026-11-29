@@ -64,6 +64,19 @@ files = ["src", "tests", "scripts"]
 show_error_codes = true
 warn_unused_ignores = true
 
+# 第三方库未自带 py.typed 且无官方 stubs：忽略 import-untyped 噪声，
+# 避免淹没真正的类型错误。这些库的符号仍按 Any 处理，不影响运行时。
+[[tool.mypy.overrides]]
+module = [
+    "pandas", "pandas.*",
+    "shap",
+    "sklearn", "sklearn.*",
+    "matplotlib", "matplotlib.*",
+    "joblib",
+    "yaml",
+]
+ignore_missing_imports = true
+
 # ---------- 测试与覆盖率 ----------
 
 [tool.pytest.ini_options]

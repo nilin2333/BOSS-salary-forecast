@@ -13,7 +13,7 @@
 
 ## 决定
 
-1. **按标签分层随机切分** 70% / 15% / 15%（`split.train_ratio` 等、`split.stratify_by=label`、`split.seed=42`）。`label` 是口径别名，`prepare` 解析为 `label.name=high_salary` 列。
+1. **按标签分层随机切分** 70% / 15% / 15%（`split.train_ratio` 等、`split.stratify_by=high_salary`、`split.seed=42`）。配置也接受口径别名 `label`，`prepare` 解析为 `label.name` 列。
 2. 以 `(公司名称, 职位, 地区)` 为实体键**去重，保留文件首条**（`clean.dedup_keep=first`），并由断言保证实体不跨切分。
 3. **不按公司分组**，公司允许跨切分。
 

@@ -1,42 +1,85 @@
-# 全部口径数字（唯一真相，负责人：B；A 的 prepare 只读）
-# 规则：代码里不出现这些数字；改口径时 docs/design.md + ADR + 本文件同一次提交。
+# BOSS 直聘薪资预测 —— 唯一数字真相（负责人：B）
+# 规则：
+#   1. 代码里不出现任何口径数字；所有切分/种子/阈值/超参/路径/门禁阈值只在这里。
+#   2. 本文每个键在 docs/design.md 第 8 节都有解释；改值必须同步 design.md + ADR。
+#   3. src/boss/config.py 用 pydantic extra="forbid" 加载，拼错键或类型错会当场报错。
+#   4. A 的 prepare 依赖 paths / label / split / clean 段（见 REQUIRED_BASE_KEYS）。
+seed: &SEED 42
 
 paths:
   raw_data: data/raw/boss直聘数据.xlsx
   processed_dir: data/processed
   manifest: data/manifest.json
   cleaning_log: data/processed/cleaning_log.json
+  train_parquet: data/processed/train.parquet
+  val_parquet: data/processed/val.parquet
+  test_parquet: data/processed/test.parquet
+  reports_dir: reports
+  shap_dir: reports/shap
+  models_dir: models
 
+# 标签口径（design.md §3.2 / ADR 0002）：月薪中位数 >= 15000 为高薪
 label:
   name: high_salary
-  salary_threshold_cny: 15000        # 月薪中位数 >= 15000 元判为正例
-  parse: range_midpoint              # 区间取中位数
-  annual_months: 12                  # 年薪 ÷ 12
-  workdays_per_month: 21.75          # 日薪 × 21.75 个工作日
-  hours_per_day: 8                   # 时薪 × 21.75 天 × 8 小时
-  include_bonus: false               # 「·13薪」不折算进月薪
+  salary_threshold_cny: 15000
+  parse: range_midpoint
+  annual_months: 12
+  workdays_per_month: 21.75
+  hours_per_day: 8
+  include_bonus: false
 
+# 切分口径（design.md §3.3 / ADR 0001）：无时间字段，按标签分层随机 70/15/15
 split:
   train_ratio: 0.70
   val_ratio: 0.15
   test_ratio: 0.15
-  seed: 42
+  seed: *SEED
   entity_keys: [公司名称, 职位, 地区]
-  stratify_by: label                 # 解析为 label.name，即 high_salary
+  stratify_by: high_salary
   stratify_tolerance: 0.02
   min_rows_per_split: 500
 
 clean:
-  dedup_keep: first                  # 无时间字段，按文件顺序保留首条
+  dedup_keep: first
 
+# 指标口径（ADR 0002）：主 PR-AUC，辅 ROC-AUC + Brier
 metrics:
-  primary: pr_auc                    # sklearn average_precision_score
+  primary: pr_auc
   secondary: [roc_auc, brier]
 
+# 决策规则（ADR 0002）：验证集上选 F1 最大的阈值；不写死 0.5
 decision:
-  rule: threshold_max_f1             # 验证集上按 F1 最大选阈值
+  rule: threshold_max_f1
   search: val
+  threshold_grid: 100
 
+# 门禁阈值（D 执行，B 提供指标；初值待首版报告校准，调整须改 ADR）
 gate:
-  tolerance: 0.0                     # 新模型主指标 >= 现任 champion - tolerance
-  slice_gap_max: 0.05                # 最差切片与整体差距上限（首版报告后校准）
+  tolerance: 0.0
+  slice_gap_max: 0.05
+
+# 模型（X1 插件注册表）：active 列表里的都训练并出现在 compare.md；
+# production 是打进模型包的那个。加模型只需新建 src/boss/models/<name>.py
+# 并在这里 active 加名字，train 调用方一行不改。
+models:
+  active: [dummy, logistic, histgb]
+  production: histgb
+  params:
+    dummy:
+      strategy: stratified
+    logistic:
+      max_iter: 1000
+      C: 1.0
+    histgb:
+      max_iter: 300
+      learning_rate: 0.05
+      max_leaf_nodes: 31
+      l2_regularization: 1.0
+
+# SHAP 解释口径（M6）
+explain:
+  # 背景数据只从训练集分层采样，份数写进报告；不碰测试集
+  background_samples: 200
+  background_seed: *SEED
+  # expected_value + Σ贡献 与原始输出(log-odds)的容差
+  additivity_tolerance: 1.0e-6
