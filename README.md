@@ -8,8 +8,9 @@
 - 切分方式：按岗位实体去重后，按目标 5 个分位桶分层随机切分 70/15/15（数据无时间字段，理由见 `docs/adr/0001-split.md`）
 - 任务类型：回归；**不输出高薪概率、不做档位分类**（口径变更见 `docs/adr/0003-salary-regression.md`、`docs/adr/0004-target-salary-max.md`）
 
-当前进度：`boss prepare`、`boss train`、`boss explain` 已接通；`predict / registry / serve`
-仍为占位，调用时明确抛 `NotImplementedError`。
+当前进度：`boss prepare`、`boss train`、`boss explain` 已接通，`train` 末尾会写出模型包
+`models/bundle-<production>/`（`model.joblib` + `metadata.json`，加载时核对特征清单/依赖/指纹）；
+`predict / registry / serve` 仍为占位，调用时明确抛 `NotImplementedError`。
 
 ## 环境要求
 
@@ -33,7 +34,20 @@ uv run boss explain --index 0  # 单条预测的基准值 + 各特征贡献（�
 ```
 
 预期：`prepare` 打印 R1–R10，train/val/test = 6401/1372/1372；`train` 的主指标 `mae`
-在 `reports/eval.json` 中，生产模型默认 `histgb`；`explain` 的加和校验 `diff` 小于容差。
+在 `reports/eval.json` 中，生产模型默认 `histgb`，并在 `models/bundle-histgb/` 下写出模型包
+（`model.joblib` + `metadata.json`，缺文件/特征清单不符/依赖不符/指纹不符都拒绝加载）；
+`explain` 的加和校验 `diff` 小于容差。
+
+加载模型包（核对特征清单、依赖与内容指纹）：
+
+```bash
+uv run python -c "from boss.bundle import load_bundle; b = load_bundle('models/bundle-histgb'); print(b.name, b.version, b.metadata.dependencies)"
+```
+
+## 模型包
+
+`bundle` 的契约（目录结构、`metadata.json` 字段表、核对顺序、错误信息）见
+[`docs/specs/bundle.md`](docs/specs/bundle.md)；验收命令 `uv run pytest tests/unit/test_bundle_roundtrip.py -q`。
 
 `uv sync` 会把本项目以可编辑模式装进 `.venv`，因此 `.venv\Scripts\boss.exe`
 （Linux/macOS 下是 `.venv/bin/boss`）可以直接用。

@@ -66,7 +66,7 @@ def build_parser() -> argparse.ArgumentParser:
     parsers["explain"].add_argument(
         "--bundle",
         default=None,
-        help="模型包目录（C 实现后可用）；默认用训练集现训生产模型",
+        help="模型包目录（models/bundle-<production>）；不给则用训练集现训生产模型",
     )
     return parser
 
@@ -75,9 +75,9 @@ def _load_or_train_production(cfg: AppConfig, bundle_path: str | None) -> Any:
     """优先加载模型包；否则用训练集现训生产模型（保证 explain 可独立演示）。"""
 
     if bundle_path:
-        from boss.bundle.load import load_bundle  # type: ignore[attr-defined]
+        from boss.bundle import load_bundle
 
-        return load_bundle(bundle_path)
+        return load_bundle(bundle_path).model
     import pandas as pd
 
     from boss.config import resolve_path

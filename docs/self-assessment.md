@@ -40,3 +40,35 @@
 - 使用开源库：pandas、scikit-learn（`train_test_split`、`Ridge`、`HistGradientBoostingRegressor`、`DummyRegressor`）、pydantic、PyYAML、openpyxl、pyarrow；未复制第三方项目代码。
 - 原始数据来源与许可见 `src/boss/data/fetch.py` 与 `data/manifest.json` 的 `provenance`；原始文件不进 Git。
 - 文档中的指标数字以 `reports/eval.json`（B 生成）为准，本表不复写。
+
+## C｜工程、模型包与质量
+
+### 1. 基础模块
+
+| 模块 | 证据 | 验证命令 | 预期 |
+|---|---|---|---|
+| M2 仓库骨架 | `pyproject.toml`、`uv.lock`、`.python-version`、`.gitignore`、`src/boss/cli.py` | `uv run boss --help` | 退出码 0；列出 prepare/train/explain/predict/registry/serve 六条子命令 |
+| M7 模型包（最小版，Day2 交 D） | `src/boss/bundle/{metadata,save,load}.py`、`docs/specs/bundle.md` | `uv run pytest tests/unit/test_bundle_roundtrip.py -q` | 14 passed；产物是 `model.joblib` + `metadata.json` 两件套，`bundle_id` 为内容指纹 |
+| M7 加载核对 | `bundle.load.load_bundle` | 删 `metadata.json` 里 `features` 的一列后 `load_bundle` | 抛 `BundleError` 且信息里出现缺失列名；依赖主次版本不符时列出「包内 / 当前」 |
+| M8 一条命令质量门（部分） | `scripts/ci.py` | `uv run python scripts/ci.py` | 最后一行「全部 5 项检查通过」：ruff check/format、mypy strict、import-linter 3 契约、pytest |
+
+### 2. 断言反例（每条都有对应测试）
+
+| # | 改坏了什么 | 测试 | 预期 |
+|---|---|---|---|
+| 1 | 删掉 `metadata.json` 里 `features` 的一列 | `test_feature_list_mismatch_lists_missing_columns` | `BundleError` 指出缺少的列名 |
+| 2 | 调换 `features` 里两列的顺序 | `test_feature_order_mismatch_is_rejected` | `BundleError`：列顺序不同 |
+| 3 | 把 `dependencies["scikit-learn"]` 改成 `0.1` | `test_dependency_mismatch_is_rejected` | `BundleError` 列出包内 0.1 与当前版本 |
+| 4 | 往 `model.joblib` 追加字节 | `test_tampered_model_bytes_are_rejected` | `BundleError`：内容指纹不符 |
+| 5 | 元数据里拼错键（`modle_name`） | `test_metadata_with_unknown_key_is_rejected` | `BundleError` 指出 `modle_name`（`extra="forbid"`） |
+
+### 3. 待补（Day3–Day5，未完成前不认领）
+
+- C4 `predict`：规格卡已定（`docs/specs/predict.md`：缺列/类型/越界/禁用列/空批量的报错与输出结构），
+  代码排在 Day3，`tests/unit/test_predict_validation.py` 目前是空文件。
+- C3 完整版：`metrics/slices/dependencies` 已进包，注册表版本号与推理侧校验待接。
+- C8/C9/C10：门槛进 `base.yaml`、守门测试、变异测试（`tests/architecture/test_guards.py`、`tests/e2e/test_pipeline.py` 目前是空文件）。
+
+### 4. 复用声明
+
+- 使用开源库：joblib（模型序列化）、pydantic（元数据契约）、scikit-learn（Pipeline）。未复制第三方项目代码。

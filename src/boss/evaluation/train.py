@@ -238,7 +238,7 @@ def _save_bundle_best_effort(
     """train 末尾调 bundle.save（C 负责）。C 未实现时明确提示，不静默崩。"""
 
     try:
-        from boss.bundle.save import save_bundle  # type: ignore[attr-defined]
+        from boss.bundle.save import save_bundle
     except (ImportError, AttributeError):
         print(
             "[bundle] boss.bundle.save 尚未实现（C 负责），已跳过打包；"
