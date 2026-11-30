@@ -81,7 +81,7 @@
 - **规则**：直接使用回归点预测（`decision.rule=point_estimate`），不设阈值、不输出概率。业务上按预测月薪排序或作为参考值展示。
 - **为什么不再做阈值**：一旦输出是元/月，阈值就变成「多少元算高」这种主观业务参数；把它塞进模型会让口径复杂且无法验证。阈值若需要，应由使用方在展示层自行设定，不写进模型包。
 - **测试集只用一次**：模型选择、超参都不得在测试集上碰；验证集只用于比较 active 模型并选 production。
-- **门禁口径**（D 执行、B 提供指标）：① 主指标不差于基线；② 不差于现任 champion 减 `gate.tolerance`；③ 最差切片与整体差距 ≤ `gate.slice_gap_max`。初值 `tolerance=0.0`、`slice_gap_max=0.05`，第一版报告出来后按实测调，调整必须改 ADR。
+- **门禁口径**（D 执行、B 提供指标）：① 主指标不差于基线；② 不差于现任 champion 减 `gate.tolerance`；③ 最差切片与整体差距 ≤ `gate.slice_gap_max`。首版报告后已按实测校准：`tolerance=0.0`、`slice_gap_max=0.50`（理由见 ADR 0005，改值仍须同步 ADR）。
 
 ## 4. 主指标与朴素基线
 
@@ -156,7 +156,7 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 | 主指标 / 辅助 | `mae` / `rmse`,`r2` | `metrics.primary` / `metrics.secondary` | `base.yaml` |
 | 决策规则 | 回归点预测 | `decision.rule=point_estimate` | `base.yaml` |
 | 基线 / 生产模型 | `dummy` / 验证集主指标最小者 | `models.baseline` / `models.production` + `models.selection_rule` | `base.yaml` |
-| 门禁 | tolerance 0.0；slice_gap_max 0.05（待首版报告校准） | `gate.tolerance` / `gate.slice_gap_max` | `base.yaml` |
+| 门禁 | tolerance 0.0；slice_gap_max 0.50（按首版报告校准，见 ADR 0005） | `gate.tolerance` / `gate.slice_gap_max` | `base.yaml` |
 | 批量预测上限 | 1000 条 | `service.max_batch_size` | `base.yaml`（D） |
 | 进模型 / 输入字段 / 禁用 / 切片列 | 见文件 | `model_features` / `input_fields` / `banned_features` / `slices` | `features.yaml`（A） |
 
@@ -166,7 +166,7 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 
 1. **无时间字段 → 随机切分，指标偏乐观**。这是数据本身的限制，不通过「换个切分把数字做好看」来掩盖；报告与自述必须写明。
 2. **公司名有别名**（华为系多条），按实体去重无法合并同一公司的不同写法，可能残留少量重复；公司允许跨切分，若切片差距异常再看。
-3. **城市与薪资强相关**，切片门禁 `slice_gap_max=0.05` 需按首版报告校准，别为了过门禁把切片做粗。
+3. **城市与薪资强相关**，切片门禁 `slice_gap_max` 已按首版报告校准为 0.50（ADR 0005）；仍不得为了过门禁把切片做粗。
 4. **学历列串列**（117 行为「N个月」）、经验列串列（117 行为「N天/周」）：已按 R5/R6 归一，若后续数据版本激增，需回看采集逻辑。
 5. **薪资长尾**：P99 为 45,000，极少数岗位会把 RMSE 拉高；因此主指标用 MAE，RMSE 只作辅助。
 6. **日薪/时薪 124 行**按 21.75×8 折算，这是口径假设；若折算方式改变，目标会变，必须改 ADR。

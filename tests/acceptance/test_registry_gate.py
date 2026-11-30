@@ -65,6 +65,22 @@ def test_register_creates_version_and_challenger(
     assert records[0]["from_version"] is None
 
 
+def test_register_accepts_report_rounding_difference(
+    cfg: AppConfig,
+    contract: FeaturesContract,
+    bundle_factory: BundleFactory,
+    write_eval: EvalWriter,
+) -> None:
+    """eval.json 浮点按报告精度落盘，包内保留原始浮点；两者应视为同一次训练。"""
+
+    raw = 4414.029758879622
+    write_eval({"histgb": _entry(round(raw, 6)), "dummy": _entry(6000)})
+
+    result = add_bundle(cfg, contract, bundle_factory("histgb", {"mae": raw}), actor="test")
+
+    assert result.ref.alias == "histgb/v1"
+
+
 def test_promote_passes_all_gates(
     cfg: AppConfig,
     contract: FeaturesContract,
@@ -134,9 +150,11 @@ def test_promote_rejects_slice_gap(
     bundle_factory: BundleFactory,
     write_eval: EvalWriter,
 ) -> None:
-    spiky = {"city_tier": {"groups": {"一线": {"mae": 5000}}}}
-    write_eval({"histgb": _entry(4000, spiky), "dummy": _entry(6000)})
-    add_bundle(cfg, contract, bundle_factory("histgb", {"mae": 4000}), actor="test")
+    overall = 4000.0
+    spiky_mae = overall * (1 + cfg.gate.slice_gap_max + 0.10)
+    spiky = {"city_tier": {"groups": {"一线": {"mae": spiky_mae}}}}
+    write_eval({"histgb": _entry(overall, spiky), "dummy": _entry(6000)})
+    add_bundle(cfg, contract, bundle_factory("histgb", {"mae": overall}), actor="test")
 
     with pytest.raises(GateRejected):
         promote(cfg, contract, "v1", actor="test")
@@ -145,6 +163,7 @@ def test_promote_rejects_slice_gap(
     slice_check = _check(last, "slice_gap")
     assert slice_check["passed"] is False
     assert "city_tier/一线" in slice_check["detail"]
+    assert " > " in slice_check["detail"]
 
 
 def test_rollback_points_champion_back(

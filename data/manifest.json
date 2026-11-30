@@ -84,7 +84,7 @@
     ],
     "total_input_rows": 15897
   },
-  "config_fingerprint": "0a9c28d2ca920261b67254d51dff2efba1e2bca5b0997720c4783fe54393611a",
+  "config_fingerprint": "c08a9eaf215be147456a3f48b3fd0fdaf9fe86cdb15ff7cb6e2377be8baf55f8",
   "dataset": "boss-monthly-salary",
   "entity_keys": [
     "公司名称",

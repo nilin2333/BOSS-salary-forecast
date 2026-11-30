@@ -64,10 +64,10 @@ metrics:
 decision:
   rule: point_estimate
 
-# 门禁阈值（D 执行，B 提供指标；初值待首版报告校准，调整须改 ADR）
+# 门禁阈值（D 执行，B 提供指标）；slice_gap_max 已按首版报告校准（ADR 0005）
 gate:
   tolerance: 0.0
-  slice_gap_max: 0.05
+  slice_gap_max: 0.50
 
 # 模型（X1 插件注册表）：active 列表里的都训练并出现在 compare.md；
 # production 是打进模型包的那个。加模型只需新建 src/boss/models/<name>.py

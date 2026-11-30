@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 from collections.abc import Mapping
@@ -183,7 +184,7 @@ def add_bundle(
 
     reports_eval = resolve_path(cfg.paths.reports_dir) / "eval.json"
     snapshot = _read_json_object(reports_eval, "reports/eval.json", ReportMismatch)
-    _assert_snapshot_matches(snapshot, bundle.metadata)
+    _assert_snapshot_matches(snapshot, bundle.metadata, cfg.metrics.report_float_precision)
 
     chosen = _choose_version(root, bundle.metadata.model_name, version)
     ref = VersionRef(model_name=bundle.metadata.model_name, version=chosen)
@@ -417,8 +418,30 @@ def _load_version_bundle(source: Path, contract: FeaturesContract, *, what: str)
         raise BundleIncomplete(f"{what} 不可用：{exc}") from exc
 
 
-def _assert_snapshot_matches(snapshot: Mapping[str, Any], metadata: BundleMetadata) -> None:
-    """包内指标必须与 reports/eval.json 的同一模型逐键相等。"""
+def _normalize_metric(value: object) -> object:
+    """NaN 与 report 里的 null 视为同一值。"""
+
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    return value
+
+
+def _metric_matches(packed: object, reported: object, precision: int) -> bool:
+    """按报告精度比较指标：eval.json 的浮点已四舍五入，包内是原始浮点。"""
+
+    packed = _normalize_metric(packed)
+    reported = _normalize_metric(reported)
+    if packed is None or reported is None:
+        return packed is None and reported is None
+    if isinstance(packed, (int, float)) and isinstance(reported, (int, float)):
+        return round(float(packed), precision) == round(float(reported), precision)
+    return packed == reported
+
+
+def _assert_snapshot_matches(
+    snapshot: Mapping[str, Any], metadata: BundleMetadata, precision: int
+) -> None:
+    """包内指标与 reports/eval.json 的同一模型在报告精度下逐键一致。"""
 
     models = snapshot.get("models")
     if not isinstance(models, Mapping):
@@ -437,11 +460,12 @@ def _assert_snapshot_matches(snapshot: Mapping[str, Any], metadata: BundleMetada
     mismatches = {
         key: {"bundle": packed.get(key), "report": reported.get(key)}
         for key in keys
-        if packed.get(key) != reported.get(key)
+        if not _metric_matches(packed.get(key), reported.get(key), precision)
     }
     if mismatches:
         raise ReportMismatch(
-            f"模型包与 reports/eval.json 的 test_metrics 不一致（可能不是同一次训练）：{mismatches}"
+            f"模型包与 reports/eval.json 的 test_metrics 不一致"
+            f"（按 {precision} 位小数比较，可能不是同一次训练）：{mismatches}"
         )
 
 

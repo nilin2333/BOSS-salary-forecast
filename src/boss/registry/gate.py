@@ -151,9 +151,17 @@ def _test_metric(snapshot: Mapping[str, Any], model_name: str, primary: str, whe
     return metric
 
 
+def _relation(direction: int, passed: bool) -> str:
+    """按指标方向与实际结果给出比较符号，避免失败时仍显示 ``<=``。"""
+
+    if direction < 0:
+        return "<=" if passed else ">"
+    return ">=" if passed else "<"
+
+
 def _baseline_check(candidate: float, baseline: float, direction: int) -> GateCheck:
     passed = candidate <= baseline if direction < 0 else candidate >= baseline
-    relation = "<=" if direction < 0 else ">="
+    relation = _relation(direction, passed)
     return GateCheck(
         name="baseline",
         skipped=False,
@@ -168,7 +176,7 @@ def _champion_check(
     # 允许比现任差一个 tolerance；越大越好的指标方向相反
     threshold = champion + tolerance if direction < 0 else champion - tolerance
     passed = candidate <= threshold if direction < 0 else candidate >= threshold
-    relation = "<=" if direction < 0 else ">="
+    relation = _relation(direction, passed)
     return GateCheck(
         name="champion",
         skipped=False,
@@ -273,12 +281,13 @@ def _slice_check(
         )
 
     passed = worst_gap <= slice_gap_max
+    relation = "<=" if passed else ">"
     return (
         GateCheck(
             name="slice_gap",
             skipped=False,
             passed=passed,
-            detail=f"worst {worst_label} gap {worst_gap:.4f} <= {slice_gap_max:.4f}",
+            detail=f"worst {worst_label} gap {worst_gap:.4f} {relation} {slice_gap_max:.4f}",
         ),
         worst_gap,
     )

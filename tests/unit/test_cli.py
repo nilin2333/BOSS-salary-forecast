@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from boss import cli
+from boss.config import load_config
 
 
 def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
@@ -55,8 +57,16 @@ def test_registry_add_dispatches(monkeypatch: pytest.MonkeyPatch) -> None:
     }
 
 
-def test_serve_without_bundle_returns_two() -> None:
-    """D 的 serve 已接通：没有 champion/production 包时返回 2，而不是 NotImplementedError。"""
+def test_serve_without_bundle_returns_two(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """D 的 serve 已接通：没有 champion/production 包时返回 2，而不是 NotImplementedError。
+
+    用临时的空 models_dir 隔离本机 registry/bundle，避免测试依赖本地验收产物。
+    """
+
+    base = load_config()
+    paths = base.paths.model_copy(update={"models_dir": str(tmp_path / "models")})
+    isolated = base.model_copy(update={"paths": paths})
+    monkeypatch.setattr("boss.config.load_config", lambda *args, **kwargs: isolated)
 
     assert cli.main(["serve"]) == 2
 
