@@ -235,3 +235,40 @@
    - 怎么防止再犯：判定「解释读 `FEATURE_ORDER` / `original_feature_slices` 是只读常量与预处理器结构，
      不含训练逻辑」，把该契约改成只禁直接 import（`allow_indirect_imports = true`），
      并在 `pyproject.toml` 里写明理由，而不是悄悄放宽。
+
+### 提示词 4（Day4：e2e 冒烟 + 门槛进配置 + 守门测试）
+
+> 实际提示词：`继续做`（承接「Day4 的 C：e2e 冒烟 + 门槛进配置」）
+
+- **目标**：把「合格不合格由一条命令说了算」做实——门槛只写一处、改坏了真会红、端到端能跑通。
+- **只做**：`tests/e2e/test_pipeline.py`（合成数据跑 prepare→train→predict）、
+  `configs/base.yaml` 的 `quality` 段 + `src/boss/config.py` 校验、`scripts/ci.py` 从配置读门槛、
+  `tests/architecture/test_guards.py`（5 条守门）、两次破坏实验。
+- **不做**：不动 A 的清洗逻辑、不碰 D 的 registry/service；变异测试留到下一步。
+- **完成标准**：`uv run python scripts/ci.py` 最后一行带出门槛值；把 `coverage_min` 调低 →
+  守门测试红；加一个没用的 import → 第 1 道门红；两次实验都要把文件还原干净。
+- **AI 交回后先核对**：它有没有把门槛在 `pyproject.toml` 里再抄一份（`fail_under` 必须删掉）、
+  ci 有没有真的把 `--cov-fail-under` 传给 pytest、破坏实验有没有留残余 diff。
+
+### AI 写错了、我发现了（Day4）
+
+7. **`importlib` 动态加载 `ci.py` 时 dataclass 直接崩**
+   - 错在哪：守门测试用 `spec_from_file_location` 加载 `scripts/ci.py` 数步骤，没把模块塞进
+     `sys.modules`；`from __future__ import annotations` 让 dataclass 的注解变成字符串，
+     `dataclasses` 回头找不到模块就报错。
+   - 怎么发现：`test_ci_step_count_matches_config` 变红，traceback 停在 `dataclasses._process_class`。
+   - 怎么防止再犯：加载前 `sys.modules[spec.name] = module`（顺手把这条写进注释，下次别人不用再踩）。
+
+8. **抓到的中文输出把质量门自己搞崩**
+   - 错在哪：`ci.py` 用 `capture_output` 抓 `lint-imports` 的输出，契约名是中文；子进程按 GBK 输出、
+     父进程按 UTF-8 解码得到替换字符，再打印到 GBK 控制台就 `UnicodeEncodeError`——门没变红，脚本先崩。
+   - 怎么发现：改造后第一次跑 `scripts/ci.py` 直接 traceback，而不是通过/失败。
+   - 怎么防止再犯：给子进程加 `PYTHONIOENCODING=utf-8`，并把 `sys.stdout/stderr` 的编码错误策略设成
+     `replace`（宁可显示成问号，也不让门因为编码问题崩掉）。
+
+9. **守门测试把自己扫成了违规**
+   - 错在哪：`test_no_sys_path_hacks` 里直接写了 `sys.path.insert(` 这个字面量，扫描 `src/tests/scripts`
+     时命中自己。
+   - 怎么发现：第一次跑守门测试就红，offenders 里只有 `tests/architecture/test_guards.py`。
+   - 怎么防止再犯：关键词用字符串拼接生成（`"sys.path." + "insert("`），扫描范围收敛到 `src/tests/scripts`
+     三个目录。

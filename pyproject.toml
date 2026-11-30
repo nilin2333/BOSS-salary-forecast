@@ -89,7 +89,8 @@ branch = true
 
 [tool.coverage.report]
 show_missing = true
-fail_under = 60
+# 覆盖率门槛不写在这里：唯一来源是 configs/base.yaml 的 quality.coverage_min，
+# scripts/ci.py 用 --cov-fail-under 传入（门槛只许写一处）。
 
 # ---------- 分层契约 ----------
 

@@ -103,9 +103,14 @@ reports/            评估与解释报告（提交进 Git，作为证据）
 
 1. `ruff check .` 静态检查
 2. `ruff format --check .` 格式检查
-3. `mypy src tests scripts` 严格类型检查
-4. `lint-imports` 分层契约（`pyproject.toml` 的 `[tool.importlinter]`）
-5. `pytest --cov` 测试与覆盖率（当前门槛 60%，随代码补全上调）
+3. `mypy --strict src tests scripts` 严格类型检查
+4. `lint-imports` 分层契约（`pyproject.toml` 的 `[tool.importlinter]`），并核对契约条数
+5. `pytest --cov --cov-fail-under=<coverage_min>` 测试与覆盖率
+
+**门槛只有一处**：`configs/base.yaml` 的 `quality` 段（`coverage_min`、`import_contracts_min`、
+`ci_steps`、`mypy_strict`）。`scripts/ci.py` 从那里读，`pyproject.toml` 里不重复写覆盖率门槛；
+`tests/architecture/test_guards.py` 守住这些值不被悄悄调低、契约不被删、质量门道数不变。
+调低门槛会让守门测试变红，而不是让质量门悄悄变松。
 
 ## 约定
 

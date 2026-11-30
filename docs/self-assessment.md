@@ -52,7 +52,10 @@
 | M7 加载核对 | `bundle.load.load_bundle` | 删 `metadata.json` 里 `features` 的一列后 `load_bundle` | 抛 `BundleError` 且信息里出现缺失列名；依赖主次版本不符时列出「包内 / 当前」 |
 | M7 推理入口（predict） | `src/boss/predict.py`、`src/boss/features/contract.py` | `uv run pytest tests/unit/test_predict_validation.py -q` | 15 passed；缺列/类型/越界/禁用列/空批量各自抛 `PredictError` 且带字段名；`expected_value + Σ贡献 == prediction` |
 | M7 CLI `predict` | `src/boss/cli.py` 的 `predict` 子命令 | `uv run boss predict --input samples.csv` | 退出码 0；逐行输出 `prediction/decision/explanation` 的 JSON；删一列 → 退出码 2 且 stderr 指名字段 |
-| M8 一条命令质量门（部分） | `scripts/ci.py` | `uv run python scripts/ci.py` | 最后一行「全部 5 项检查通过」：ruff check/format、mypy strict、import-linter 3 契约、pytest |
+| M8 一条命令质量门 | `scripts/ci.py`、`configs/base.yaml` 的 `quality` 段 | `uv run python scripts/ci.py` | 最后一行「全部 5 项检查通过（覆盖率门槛 60%、契约下限 3 条）」；ruff/mypy --strict/import-linter/pytest 全绿 |
+| M8 端到端冒烟 | `tests/e2e/test_pipeline.py` | `uv run pytest tests/e2e/test_pipeline.py -q` | 5 passed；合成 1500 行 xlsx 跑通 prepare→train→predict，不读真实 `data/` |
+| C8 严格门 | `scripts/ci.py`、`configs/base.yaml` 的 `quality` 段、`pyproject.toml` | `uv run python scripts/ci.py` | 门槛只有一处：覆盖率下限、契约条数、道数、`mypy_strict` 全部从 `quality` 读；`pyproject` 不再写 `fail_under` |
+| C9 守门测试 | `tests/architecture/test_guards.py` | `uv run pytest tests/architecture/test_guards.py -q` | 7 passed；调低门槛、删契约、放宽 strict、增减质量门道数、`sys.path` 花招各自变红 |
 
 ### 2. 断言反例（每条都有对应测试）
 
@@ -67,14 +70,20 @@
 | 7 | 把「地区」改成「火星」 | `test_out_of_range_value_is_rejected` | `PredictError`：`out_of_range`，信息含越界值 |
 | 8 | 输入里塞一列「最高」 | `test_banned_field_is_rejected_with_reason` | `PredictError`：`banned_feature`，信息带禁用原因 |
 
-### 3. 待补（Day4–Day5，未完成前不认领）
+### 3. 破坏实验（改坏一处 → 变红，做完立即还原）
 
-- C3 完整版：`metrics/slices/dependencies/background` 已进包；注册表版本号（`version`）与 D 的
-  `boss registry add` 交接待接。
-- C8/C9/C10：门槛进 `base.yaml` 的 `quality` 段、守门测试、变异测试
-  （`tests/architecture/test_guards.py`、`tests/e2e/test_pipeline.py` 目前是空文件）。
-- C2 README 的「干净环境复现」还需在全新 venv 里实测一遍。
+| # | 改坏了什么 | 怎么发现 | 结果 |
+|---|---|---|---|
+| 1 | 把 `quality.coverage_min` 从 60 改成 40 | `test_coverage_threshold_cannot_be_lowered` | 1 failed：`覆盖率门槛被调低到 40%，历史基线是 60%`；还原后 7 passed |
+| 2 | 给 `src/boss/cli.py` 加一个没用的 `import platform` | `uv run python scripts/ci.py` 第 1 道（ruff F401） | 质量门在第一步退出码 1（`F401 platform imported but unused`）；删掉后全绿 |
 
-### 4. 复用声明
+### 4. 待补（Day5，未完成前不认领）
+
+- **C10 变异测试**：≥2 个步骤、变异体合计 ≥15，报告落 `reports/mutation/`；漏掉的补测试或写进
+  `docs/mutation-review.md`。
+- C3 注册表版本号（`version` 字段）与 D 的 `boss registry add` 交接。
+- C2 README 的「干净环境复现」仍需在全新 venv 里实测（本机没装 uv，`uv sync` 跑不了）。
+
+### 5. 复用声明
 
 - 使用开源库：joblib（模型序列化）、pydantic（元数据契约）、scikit-learn（Pipeline）。未复制第三方项目代码。

@@ -117,6 +117,17 @@ class ExplainCfg(BaseModel):
     additivity_tolerance: float = 1e-6
 
 
+class QualityCfg(BaseModel):
+    """质量门门槛（C8）：只写在 base.yaml 的 quality 段，scripts/ci.py 从这里读。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    coverage_min: int
+    import_contracts_min: int
+    ci_steps: int
+    mypy_strict: bool
+
+
 class AppConfig(BaseModel):
     """base.yaml 的顶层契约；任何未声明的键都会被拒绝。"""
 
@@ -132,6 +143,7 @@ class AppConfig(BaseModel):
     gate: GateCfg
     models: ModelsCfg
     explain: ExplainCfg
+    quality: QualityCfg
 
 
 # ---------------------------------------------------------------------------
