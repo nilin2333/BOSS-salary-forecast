@@ -1,11 +1,13 @@
 """B：评估报告生成（任务 M5 / X1）。
 
 产出三份文件，全部由代码生成、数字可重算：
-- ``reports/eval.json`` 机器读（含基线行、主/辅指标、阈值、切片、指纹）；
+- ``reports/eval.json`` 机器读（含基线行、主/辅指标、点预测规则、切片、指纹）；
 - ``reports/eval.md``   人读一页摘要；
 - ``reports/compare.md`` 多模型对比表（X1 第一档）。
 
 确定性：无时间戳、键排序、浮点统一保留 6 位 → 同配置连跑两次文件逐位一致。
+
+口径：回归任务，模型输出预测薪资区间最高值（元/月）；主指标 MAE，辅 RMSE + R²。
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ COMPARE_MD = "compare.md"
 
 _FLOAT_PRECISION = 6
 
-_LEGACY_KIND_MAP = {"dummy": "基线", "logistic": "线性", "histgb": "树模型"}
+_LEGACY_KIND_MAP = {"dummy": "基线", "ridge": "线性", "histgb": "树模型"}
 
 
 def _model_kind(name: str, model_entry: dict[str, Any]) -> str:
@@ -53,52 +55,50 @@ def write_eval_json(report: dict[str, Any], reports_dir: Path) -> Path:
     reports_dir.mkdir(parents=True, exist_ok=True)
     path = reports_dir / EVAL_JSON
     path.write_text(
-        json.dumps(_round_floats(report), ensure_ascii=False, indent=2, sort_keys=True)
-        + "\n",
+        json.dumps(_round_floats(report), ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
     return path
 
 
-def _fmt(value: Any) -> str:
-    if isinstance(value, float):
-        return f"{value:.4f}"
-    return str(value)
-
-
 def render_eval_md(report: dict[str, Any]) -> str:
     primary = report["primary_metric"]
+    secondary = "、".join(f"`{name}`" for name in report.get("secondary_metrics", []))
     baseline = report["baseline_model"]
     lines: list[str] = []
     lines.append("# 评估报告")
     lines.append("")
-    lines.append(f"- 主指标：`{primary}`；决策规则：`{report['decision_rule']}`")
+    lines.append(f"- 主指标：`{primary}`（元/月）；辅指标：{secondary or '无'}")
+    lines.append(f"- 决策规则：`{report['decision_rule']}`（直接输出预测月薪上限）")
     lines.append(f"- 配置指纹：`{report['config_fingerprint'][:16]}…`")
     if report.get("data_fingerprint"):
         lines.append(f"- 数据指纹：`{report['data_fingerprint'][:16]}…`")
     lines.append("")
     lines.append("## 数据集")
     lines.append("")
-    lines.append("| 切分 | 样本数 | 正例率 |")
-    lines.append("|---|---:|---:|")
+    lines.append("| 切分 | 样本数 | 平均月薪上限（元/月） | 中位数（元/月） |")
+    lines.append("|---|---:|---:|---:|")
     for split in ("train", "val", "test"):
         info = report["dataset"][split]
-        lines.append(f"| {split} | {info['rows']} | {info['positive_rate']:.4f} |")
+        lines.append(
+            f"| {split} | {info['rows']} | {info['target_mean']:.2f} | "
+            f"{info['target_median']:.2f} |"
+        )
     lines.append("")
-    lines.append("## 模型结果（测试集，阈值取自验证集 F1 最大）")
+    lines.append("## 模型结果（测试集，点预测）")
     lines.append("")
-    lines.append(f"| 模型 | {primary} | ROC-AUC | Brier | 阈值 | 验证集F1 |")
-    lines.append("|---|---:|---:|---:|---:|---:|")
+    lines.append("| 模型 | 类型 | MAE（元/月） | RMSE（元/月） | R² |")
+    lines.append("|---|---|---:|---:|---:|")
     for name in sorted(report["models"]):
         m = report["models"][name]
         tag = "（基线）" if name == baseline else ""
         lines.append(
-            f"| {name}{tag} | {m['test_metrics'][primary]:.4f} | "
-            f"{m['test_metrics']['roc_auc']:.4f} | {m['test_metrics']['brier']:.4f} | "
-            f"{m['decision']['threshold']:.3f} | {m['val_metrics']['f1']:.4f} |"
+            f"| {name}{tag} | {_model_kind(name, m)} | "
+            f"{m['test_metrics']['mae']:.2f} | {m['test_metrics']['rmse']:.2f} | "
+            f"{m['test_metrics']['r2']:.4f} |"
         )
     lines.append("")
-    lines.append(f"> 基线 `{baseline}` 的 {primary} 期望值 ≈ 训练集正例率，是模型必须越过的门槛。")
+    lines.append(f"> 基线 `{baseline}` 用训练集目标中位数做常数预测，其 MAE 是模型必须越过的门槛。")
     lines.append("")
     lines.append("## 切片指标（供门禁 slice_gap_max）")
     lines.append("")
@@ -108,12 +108,12 @@ def render_eval_md(report: dict[str, Any]) -> str:
         if name == baseline:
             continue
         lines.append(f"### {name}")
-        for slice_name, slice_info in report["models"][name].get("slices", {}).items():
+        for slice_name, slice_info in sorted(report["models"][name].get("slices", {}).items()):
             lines.append(f"- **{slice_name}**（列 `{slice_info['column']}`）：")
             for group, g in sorted(slice_info["groups"].items()):
                 lines.append(
-                    f"  - {group}: 样本 {g['rows']}，正例率 {g['positive_rate']:.4f}，"
-                    f"{primary} {g[primary]:.4f}"
+                    f"  - {group}: 样本 {g['rows']}，目标均值 {g['target_mean']:.2f} 元/月，"
+                    f"MAE {g[primary]:.2f} 元/月"
                 )
     lines.append("")
     lines.append("## 全局解释：SHAP 与置换重要性对照（B8）")
@@ -123,17 +123,19 @@ def render_eval_md(report: dict[str, Any]) -> str:
         lines.append("本次训练未产出解释对照数据。")
     else:
         lines.append(
-            f"背景数据取自**训练集**分层采样 {compare['background_samples']} 条"
+            f"背景数据取自**训练集**随机采样 {compare['background_samples']} 条"
             f"（种子 {compare['background_seed']}，不碰测试集）；"
-            f"对照样本 {compare['sample_rows']} 条。单位 log-odds。"
+            f"对照样本 {compare['sample_rows']} 条。单位 元/月。"
         )
         lines.append("")
-        lines.append("| 排名 | 特征 | 平均\\|SHAP\\| | SHAP 排名 | 置换重要性均值 | 置换排名 |")
+        lines.append(
+            "| 排名 | 特征 | 平均\\|SHAP\\|（元/月） | SHAP 排名 | 置换重要性均值 | 置换排名 |"
+        )
         lines.append("|---:|---|---:|---:|---:|---:|")
         for row in compare["rows"]:
             lines.append(
-                f"| {row['shap_rank']} | {row['readable']} | {row['mean_abs_shap']:.4f} | "
-                f"{row['shap_rank']} | {row['permutation_mean']:.4f} | {row['permutation_rank']} |"
+                f"| {row['shap_rank']} | {row['readable']} | {row['mean_abs_shap']:.2f} | "
+                f"{row['shap_rank']} | {row['permutation_mean']:.2f} | {row['permutation_rank']} |"
             )
         lines.append("")
         overlap = compare["top5_overlap"]
@@ -142,9 +144,9 @@ def render_eval_md(report: dict[str, Any]) -> str:
             f"（SHAP {compare['shap_top5']} / 置换 {compare['permutation_top5']}）"
         )
         lines.append(
-            "- **差异原因**：SHAP 给每条样本单独归因，衡量「相对背景数据平均输出的偏移」，"
+            "- **差异原因**：SHAP 给每条样本单独归因，衡量「相对背景数据平均预测的偏移」，"
             "对高基数分类特征（城市、公司类型）会因 one-hot 稀疏而分摊贡献；"
-            "置换重要性衡量「打乱该列后主指标的掉分」，依赖特征被模型使用的强度与列间冗余。"
+            "置换重要性衡量「打乱该列后 MAE 的上升量」，依赖特征被模型使用的强度与列间冗余。"
             "故两者排名在高度相关/低方差的派生特征（如 `title_len`、`is_urgent`）上常不一致，"
             "属方法论差异而非错误；判断特征是否重要以两者共识为准。"
         )
@@ -156,21 +158,18 @@ def render_eval_md(report: dict[str, Any]) -> str:
 
 
 def render_compare_md(report: dict[str, Any]) -> str:
-    primary = report["primary_metric"]
     lines: list[str] = []
     lines.append("# 多模型对比（X1）")
     lines.append("")
-    lines.append("同口径、同切分（70/15/15，seed=42）下训练；阈值在验证集上按 F1 最大选取，"
-                 "指标在测试集上只评估一次。")
+    lines.append("同口径、同切分（70/15/15，seed=42）下训练；回归点预测在测试集上只评估一次。")
     lines.append("")
-    lines.append("| 模型 | 类型 | 测试 PR-AUC | 测试 ROC-AUC | 测试 Brier | 验证 F1 | 阈值 |")
-    lines.append("|---|---|---:|---:|---:|---:|---:|")
+    lines.append("| 模型 | 类型 | 测试 MAE（元/月） | 测试 RMSE（元/月） | 测试 R² |")
+    lines.append("|---|---|---:|---:|---:|")
     for name in sorted(report["models"]):
         m = report["models"][name]
         lines.append(
-            f"| {name} | {_model_kind(name, m)} | {m['test_metrics'][primary]:.4f} | "
-            f"{m['test_metrics']['roc_auc']:.4f} | {m['test_metrics']['brier']:.4f} | "
-            f"{m['val_metrics']['f1']:.4f} | {m['decision']['threshold']:.3f} |"
+            f"| {name} | {_model_kind(name, m)} | {m['test_metrics']['mae']:.2f} | "
+            f"{m['test_metrics']['rmse']:.2f} | {m['test_metrics']['r2']:.4f} |"
         )
     lines.append("")
     return "\n".join(lines) + "\n"

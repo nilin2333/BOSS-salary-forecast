@@ -1,6 +1,6 @@
 """B（M6）：SHAP 加和性 + 单条解释 + 包加载一致性。
 
-加和是 graded 的硬指标：expected_value + Σ贡献 == 模型原始输出（log-odds）。
+加和是 graded 的硬指标：expected_value + Σ贡献 == 模型预测月薪（元/月）。
 全部用合成数据，不读真实数据。
 """
 
@@ -52,10 +52,12 @@ def _make(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
     )
     df = df[list(FEATURE_ORDER)]
     y = (
-        (df["is_senior"] == 1)
-        | (df["city"] == "北京")
-        | (df["skill_count"] >= 8)
-    ).astype(int).to_numpy()
+        12000.0
+        + df["is_senior"].to_numpy() * 6000.0
+        + (df["city"].to_numpy() == "北京") * 8000.0
+        + df["skill_count"].to_numpy() * 400.0
+        + g.normal(0, 800, n)
+    )
     return df, y
 
 
@@ -63,17 +65,15 @@ def _make(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
 def fitted() -> Fitted:
     cfg = load_config()
     df, y = _make(500, seed=7)
-    background = sample_background(df, y, 120, cfg.explain.background_seed)
+    background = sample_background(df, 120, cfg.explain.background_seed)
     return cfg, df, y, background
 
 
-@pytest.mark.parametrize("name", ["logistic", "histgb"])
+@pytest.mark.parametrize("name", ["ridge", "histgb"])
 def test_additivity_holds(fitted: Fitted, name: str) -> None:
-    cfg, df, _y, background = fitted
-    pipe = models.build_model(
-        name, seed=cfg.seed, params=cfg.models.params.get(name, {})
-    )
-    pipe.fit(df, _y)
+    cfg, df, y, background = fitted
+    pipe = models.build_model(name, seed=cfg.seed, params=cfg.models.params.get(name, {}))
+    pipe.fit(df, y)
     for i in range(3):
         result = verify_additivity(
             pipe, df.iloc[[i]], background, tolerance=cfg.explain.additivity_tolerance
@@ -85,18 +85,18 @@ def test_additivity_holds(fitted: Fitted, name: str) -> None:
 
 
 def test_explain_one_shape_and_unit(fitted: Fitted) -> None:
-    cfg, df, _y, background = fitted
+    cfg, df, y, background = fitted
     pipe = models.build_model("histgb", seed=cfg.seed, params={})
-    pipe.fit(df, _y)
+    pipe.fit(df, y)
     result = explain_one(pipe, df.iloc[[0]], background=background)
-    assert result["unit"] == "log-odds"
+    assert result["unit"] == "cny_per_month"
     assert set(result["contributions"]) == set(FEATURE_ORDER)
     assert result["n_rows"] == 1
     # 可读名非空、与特征一一对应
     assert len(result["readable_names"]) == len(FEATURE_ORDER)
-    assert all(isinstance(n, str) and n for n in result["readable_names"])
-    # 加和：expected + Σ贡献 == 原始输出
-    raw = float(pipe.decision_function(df.iloc[[0]])[0])
+    assert all(isinstance(name, str) and name for name in result["readable_names"])
+    # 加和：expected + Σ贡献 == 原始预测月薪
+    raw = float(pipe.predict(df.iloc[[0]])[0])
     assert result["expected_value"] + sum(result["contributions"].values()) == pytest.approx(
         raw, abs=1e-6
     )
@@ -107,22 +107,18 @@ def test_dummy_contributions_are_zero(fitted: Fitted) -> None:
     pipe = models.build_model("dummy", seed=cfg.seed, params={})
     pipe.fit(df, y)
     result = explain_one(pipe, df.iloc[[0]], background=background)
-    # 基线无特征归因：贡献全 0，基准值 = 训练集正例率的 log-odds
+    # 基线无特征归因：贡献全 0，基准值 = 训练集目标中位数（常数预测）
     assert all(abs(v) < 1e-12 for v in result["contributions"].values())
-    prior = float(y.mean())
-    expected_logit = float(np.log(prior / (1.0 - prior)))
-    assert result["expected_value"] == pytest.approx(expected_logit, abs=1e-6)
+    assert result["expected_value"] == pytest.approx(float(pipe.predict(df.iloc[[0]])[0]), abs=1e-6)
 
 
-def test_consistency_after_joblib_roundtrip(
-    fitted: Fitted
-) -> None:
+def test_consistency_after_joblib_roundtrip(fitted: Fitted) -> None:
     """B12：从包（joblib 等价物）加载后解释同一输入，与训练时原始输出一致 ——
     证明「解释的模型 = 导出的模型」。"""
 
-    cfg, df, _y, background = fitted
+    cfg, df, y, background = fitted
     pipe = models.build_model("histgb", seed=cfg.seed, params={})
-    pipe.fit(df, _y)
+    pipe.fit(df, y)
     bundle_path = Path(tempfile.gettempdir()) / "boss_consistency_bundle.joblib"
     joblib.dump(pipe, bundle_path)
     loaded = joblib.load(bundle_path)
@@ -131,9 +127,7 @@ def test_consistency_after_joblib_roundtrip(
     before = explain_one(pipe, row, background=background)
     after = explain_one(loaded, row, background=background)
     # 原始输出一致
-    assert abs(
-        float(pipe.decision_function(row)[0]) - float(loaded.decision_function(row)[0])
-    ) < 1e-9
+    assert abs(float(pipe.predict(row)[0]) - float(loaded.predict(row)[0])) < 1e-9
     # 贡献逐特征一致
     for feat in FEATURE_ORDER:
         assert abs(before["contributions"][feat] - after["contributions"][feat]) < 1e-9

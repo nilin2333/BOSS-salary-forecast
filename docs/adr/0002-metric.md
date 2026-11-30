@@ -1,6 +1,6 @@
 # ADR 0002：主指标取 PR-AUC，阈值在验证集上按 F1 最大选取
 
-- **状态**：已接受（Day1 口径评审，2026-11-27 用实测分布复核）
+- **状态**：已被 ADR 0003 取代（2026-11-30 目标改为月薪回归，主指标改为 MAE，不再使用 PR-AUC / 阈值 / F1）
 - **相关**：`docs/design.md` 第 4 节、3.4；`configs/base.yaml` 的 `label`、`metrics`、`decision`、`gate` 段；`src/boss/evaluation/metrics.py`、`decision.py`
 
 ## 背景

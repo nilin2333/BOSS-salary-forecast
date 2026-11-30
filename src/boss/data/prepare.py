@@ -30,8 +30,8 @@ from boss.data.manifest import (
 from boss.data.schema import (
     LeakageError,
     SchemaError,
-    assert_label_consistency,
     assert_no_banned_features,
+    assert_target_consistency,
     load_features_config,
     validate_frame,
     validate_model_features,
@@ -47,7 +47,8 @@ REQUIRED_BASE_KEYS: tuple[str, ...] = (
     "paths.manifest",
     "paths.cleaning_log",
     "label.name",
-    "label.salary_threshold_cny",
+    "label.valid_min_cny",
+    "label.valid_max_cny",
     "label.annual_months",
     "label.workdays_per_month",
     "label.hours_per_day",
@@ -56,8 +57,9 @@ REQUIRED_BASE_KEYS: tuple[str, ...] = (
     "split.test_ratio",
     "split.seed",
     "split.entity_keys",
-    "split.stratify_by",
+    "split.stratify_bins",
     "split.stratify_tolerance",
+    "split.max_attempts",
     "split.min_rows_per_split",
     "clean.dedup_keep",
 )
@@ -110,11 +112,6 @@ def read_raw_data(path: Path) -> pd.DataFrame:
     return pd.concat(frames, ignore_index=True, sort=False)
 
 
-def _resolve_stratify_column(value: str, label_name: str) -> str:
-    """允许配置写 `label`（文档口径）或直接写标签列名。"""
-    return label_name if value == "label" else value
-
-
 def prepare(
     base_cfg: Mapping[str, Any],
     features_cfg: Mapping[str, Any],
@@ -133,7 +130,8 @@ def prepare(
     # A3：先校验原始文件指纹，杜绝「版本换了却继续用旧口径」。
     raw_sha256 = verify_raw_data(raw_path)
 
-    threshold = float(_get(base_cfg, "label.salary_threshold_cny"))
+    threshold_min = float(_get(base_cfg, "label.valid_min_cny"))
+    threshold_max = float(_get(base_cfg, "label.valid_max_cny"))
     label_name = str(_get(base_cfg, "label.name"))
     entity_keys = list(_get(base_cfg, "split.entity_keys"))
 
@@ -149,14 +147,21 @@ def prepare(
 
     cleaned, report = clean_jobs(
         raw_frame,
-        salary_threshold_cny=threshold,
+        target_col=label_name,
         entity_keys=entity_keys,
         dedup_keep=str(_get(base_cfg, "clean.dedup_keep")),
         annual_months=int(_get(base_cfg, "label.annual_months")),
         workdays_per_month=float(_get(base_cfg, "label.workdays_per_month")),
         hours_per_day=float(_get(base_cfg, "label.hours_per_day")),
+        valid_min_cny=threshold_min,
+        valid_max_cny=threshold_max,
     )
-    assert_label_consistency(cleaned, threshold, label_col=label_name)
+    assert_target_consistency(
+        cleaned,
+        label_name,
+        min_cny=threshold_min,
+        max_cny=threshold_max,
+    )
     validate_frame(cleaned, features_schema)
 
     # 最终模型输入也要过禁用列断言：防止 build_features 自己造出泄漏列。
@@ -167,6 +172,17 @@ def prepare(
     )
     validate_model_features(model_input, features_schema)
 
+    # 分位桶只用于分层切分：不进入模型、不写进最终数据、更不是预测输出。
+    n_bins = int(_get(base_cfg, "split.stratify_bins"))
+    strat_col = "__salary_bin__"
+    cleaned[strat_col] = pd.qcut(
+        cleaned[label_name].astype("float64"),
+        q=n_bins,
+        duplicates="drop",
+    ).astype("string")
+    if cleaned[strat_col].isna().any():
+        raise SchemaError("目标分位桶出现缺失，无法按目标分层切分")
+
     splits = split_dataset(
         cleaned,
         train_ratio=float(_get(base_cfg, "split.train_ratio")),
@@ -174,10 +190,16 @@ def prepare(
         test_ratio=float(_get(base_cfg, "split.test_ratio")),
         seed=int(_get(base_cfg, "split.seed")),
         entity_keys=entity_keys,
-        stratify_col=_resolve_stratify_column(str(_get(base_cfg, "split.stratify_by")), label_name),
+        stratify_col=strat_col,
+        target_col=label_name,
         min_rows_per_split=int(_get(base_cfg, "split.min_rows_per_split")),
         stratify_tolerance=float(_get(base_cfg, "split.stratify_tolerance")),
+        max_attempts=int(_get(base_cfg, "split.max_attempts")),
     )
+    splits = {
+        name: frame.drop(columns=[strat_col]).reset_index(drop=True)
+        for name, frame in splits.items()
+    }
 
     # R10 必须在所有断言（含实体不跨切分）执行完后才记「通过」。
     report.add(
@@ -185,7 +207,7 @@ def prepare(
         "防泄漏与字段契约断言",
         "通过",
         len(cleaned),
-        "禁用列/实体不跨切分/标签口径/输入字段/模型列五条断言",
+        "禁用列/实体不跨切分/目标口径/输入字段/模型列五条断言",
     )
 
     processed_dir.mkdir(parents=True, exist_ok=True)
@@ -196,7 +218,7 @@ def prepare(
         split_hashes[name] = sha256_file(parquet_path)
 
     manifest = build_manifest(
-        dataset="boss-high-salary",
+        dataset="boss-monthly-salary",
         raw={
             "path": raw_path.relative_to(REPO_ROOT).as_posix()
             if raw_path.is_relative_to(REPO_ROOT)
@@ -210,8 +232,11 @@ def prepare(
         split_hashes=split_hashes,
         label={
             "name": label_name,
-            "threshold_cny": threshold,
-            "parse": "range_midpoint",
+            "unit": "cny_per_month",
+            "transform": str(_get(base_cfg, "label.parse")),
+            "bound": "max",
+            "valid_min_cny": threshold_min,
+            "valid_max_cny": threshold_max,
             "annual_months": int(_get(base_cfg, "label.annual_months")),
             "workdays_per_month": float(_get(base_cfg, "label.workdays_per_month")),
             "hours_per_day": float(_get(base_cfg, "label.hours_per_day")),
@@ -264,7 +289,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     for name in ("train", "val", "test"):
         profile = manifest["splits"][name]
         print(
-            f"[{name}] {profile['rows']} 行，正例率 {profile['positive_rate']:.2%}，"
+            f"[{name}] {profile['rows']} 行，平均月薪上限 {profile['target_mean']:.0f} 元/月，"
             f"内容指纹 {profile['content_sha256'][:12]}…"
         )
     print(f"[prepare] manifest -> {_get(base_cfg, 'paths.manifest')}")

@@ -46,13 +46,18 @@ def global_importance(
 def permutation_importance_df(
     model: Pipeline,
     x: pd.DataFrame,
-    y: np.ndarray | list[int],
+    y: np.ndarray | list[float],
     seed: int,
 ) -> pd.DataFrame:
-    """置换重要性（与 SHAP 对照用），按均值降序。"""
+    """置换重要性（与 SHAP 对照用），按均值降序；scoring 为负 MAE，越大越好。"""
 
     result = permutation_importance(
-        model, x, np.asarray(y), n_repeats=5, random_state=seed, scoring="average_precision"
+        model,
+        x,
+        np.asarray(y),
+        n_repeats=5,
+        random_state=seed,
+        scoring="neg_mean_absolute_error",
     )
     names = list(x.columns)
     frame = pd.DataFrame(
@@ -79,8 +84,7 @@ def plot_beeswarm(
     try:
         explanation = shap.Explanation(
             values=values,
-            base_values=float(np.mean(model.decision_function(background))),
-            # 占位基准：beeswarm 图不依赖该具体值
+            base_values=float(np.mean(model.predict(background))),
             data=x.to_numpy(),
             feature_names=names,
         )
@@ -97,7 +101,7 @@ def plot_beeswarm(
         order = np.argsort(mean_abs)
         plt.figure(figsize=(8, 5))
         plt.barh(np.array(names)[order], mean_abs[order])
-        plt.xlabel("mean |SHAP| (log-odds)")
+        plt.xlabel("mean |SHAP| (CNY/month)")
         plt.title("Global feature importance (mean |SHAP|)")
         plt.tight_layout()
         plt.savefig(out, dpi=150)

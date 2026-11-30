@@ -38,11 +38,14 @@ def config_fingerprint(paths: Sequence[str | Path]) -> str:
 
 
 def profile_split(frame: pd.DataFrame, *, label_col: str, content_sha256: str) -> dict[str, Any]:
-    counts = frame[label_col].value_counts().sort_index()
+    target = frame[label_col].astype("float64")
     return {
         "rows": len(frame),
-        "positive_rate": round(float(frame[label_col].mean()), 6),
-        "label_counts": {str(k): int(v) for k, v in counts.items()},
+        "target_mean": round(float(target.mean()), 6),
+        "target_median": round(float(target.median()), 6),
+        "target_std": round(float(target.std(ddof=0)), 6),
+        "target_min": round(float(target.min()), 6),
+        "target_max": round(float(target.max()), 6),
         "columns": [str(c) for c in frame.columns],
         "dtypes": {str(c): str(t) for c, t in frame.dtypes.items()},
         "content_sha256": content_sha256,

@@ -34,14 +34,12 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser = argparse.ArgumentParser(
         prog="boss",
-        description="BOSS 直聘薪资预测：从岗位描述预测月薪中位数",
+        description="BOSS 直聘薪资预测：从岗位描述预测薪资区间内的最高月薪",
     )
     subparsers = parser.add_subparsers(dest="command", metavar="COMMAND")
     parsers: dict[str, argparse.ArgumentParser] = {}
     for name in COMMANDS:
-        parsers[name] = subparsers.add_parser(
-            name, help=_HELP[name], description=_HELP[name]
-        )
+        parsers[name] = subparsers.add_parser(name, help=_HELP[name], description=_HELP[name])
 
     # ---- A：prepare ----
     parsers["prepare"].add_argument(
@@ -120,25 +118,22 @@ def _run_explain(args: argparse.Namespace) -> int:
         )
     train_df = pd.read_parquet(train_path)
     x_train = build_features(train_df)
-    y_train = train_df[cfg.label.name].to_numpy()
 
     background = sample_background(
-        x_train, y_train, cfg.explain.background_samples, cfg.explain.background_seed
+        x_train, cfg.explain.background_samples, cfg.explain.background_seed
     )
     model = _load_or_train_production(cfg, args.bundle)
 
     # 全局解释：beeswarm 图 + 平均|SHAP| 排序
     shap_dir = resolve_path(cfg.paths.shap_dir)
-    fig = plot_beeswarm(
-        model, background, x_train.head(300), shap_dir / "global_beeswarm.png"
-    )
+    fig = plot_beeswarm(model, background, x_train.head(300), shap_dir / "global_beeswarm.png")
     importance = global_importance(model, background, x_train.head(300))
     print(
-        f"[explain] 背景数据：训练集分层采样 {len(background)} 条"
+        f"[explain] 背景数据：训练集随机采样 {len(background)} 条"
         f"（种子 {cfg.explain.background_seed}）"
     )
     print(f"[explain] 全局 beeswarm 图：{fig}")
-    print("Top-5 重要特征（平均|SHAP|，单位 log-odds）：")
+    print("Top-5 重要特征（平均|SHAP|，单位 元/月）：")
     for _, row in importance.head(5).iterrows():
         print(f"  {row['readable']:<14} {row['mean_abs_shap']:+.4f}")
 
@@ -172,7 +167,7 @@ def _run_explain(args: argparse.Namespace) -> int:
     print("  主要影响因素（按|贡献|排序）：")
     for feat, value in ordered[:5]:
         direction = "推高" if value > 0 else "拉低"
-        print(f"    {name_map[feat]:<12} {value:+.4f}  （{direction}高薪对数几率）")
+        print(f"    {name_map[feat]:<12} {value:+.2f} 元/月  （{direction}预测月薪上限）")
     return 0
 
 

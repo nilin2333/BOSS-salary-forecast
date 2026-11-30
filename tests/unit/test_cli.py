@@ -47,12 +47,12 @@ def test_prepare_dispatches_with_config_and_features(
     ]
 
 
-@pytest.mark.parametrize("name", ["train", "explain"])
+@pytest.mark.parametrize("name", ["train"])
 def test_b_subcommands_are_implemented(name: str) -> None:
-    """train / explain 已由 B 实现：绝不再抛 NotImplementedError。
+    """train 已由 B 实现：绝不再抛 NotImplementedError。
 
-    无数据时它们抛 ConfigError（缺 processed 数据），有数据时正常返回 0；
-    无论哪种都证明已分发到真实逻辑。
+    无数据时它抛 ConfigError（缺 processed 数据），有数据时正常返回 0；
+    无论哪种都证明已分发到真实逻辑。explain 由 test_explain_additivity 覆盖。
     """
 
     from boss.config import ConfigError

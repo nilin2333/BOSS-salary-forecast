@@ -49,8 +49,11 @@ class LabelCfg(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str
-    salary_threshold_cny: int
+    unit: str
+    transform: str
     parse: str
+    valid_min_cny: float
+    valid_max_cny: float
     annual_months: int
     workdays_per_month: float
     hours_per_day: float
@@ -65,8 +68,9 @@ class SplitCfg(BaseModel):
     test_ratio: float
     seed: int
     entity_keys: list[str]
-    stratify_by: str
+    stratify_bins: int
     stratify_tolerance: float
+    max_attempts: int
     min_rows_per_split: int
 
 
@@ -88,7 +92,6 @@ class DecisionCfg(BaseModel):
 
     rule: str
     search: str
-    threshold_grid: int = 100
 
 
 class GateCfg(BaseModel):
@@ -157,9 +160,7 @@ def load_config(path: str | Path = DEFAULT_BASE_CONFIG) -> AppConfig:
     try:
         return AppConfig.model_validate(raw)
     except ValidationError as exc:
-        raise ConfigError(
-            f"configs/base.yaml 校验失败（拼错的键或错误的类型）：\n{exc}"
-        ) from exc
+        raise ConfigError(f"configs/base.yaml 校验失败（拼错的键或错误的类型）：\n{exc}") from exc
 
 
 def config_fingerprint(paths: Sequence[str | Path]) -> str:

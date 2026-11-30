@@ -1,7 +1,7 @@
 """B：训练编排（任务 M3 + M5 + X1）。
 
 流程：读切分数据 → build_features（复用 A）→ 同口径训练全部 active 模型
-→ 验证集定阈值 → 测试集评估一次 → 写 eval.json / eval.md / compare.md
+→ 验证集上记录点预测口径 → 测试集评估一次 → 写 eval.json / eval.md / compare.md
 → 调 bundle.save 打生产模型包。
 
 可复现：所有随机操作从 base.yaml 的 seed 取；配置指纹写进报告与包；
@@ -28,7 +28,7 @@ from boss.config import (
     resolve_path,
 )
 from boss.data.schema import load_features_config
-from boss.evaluation.decision import decide, find_threshold
+from boss.evaluation.decision import decide
 from boss.evaluation.metrics import compute_metrics, compute_slice_metrics
 from boss.evaluation.report import write_reports
 from boss.explain.background import sample_background
@@ -71,28 +71,25 @@ def train_and_evaluate(
 ) -> tuple[dict[str, Any], Any]:
     """训练全部 active 模型并评估；返回 (结果字典, 生产模型 Pipeline)。
 
+    回归任务直接比较点预测：预测值即月薪（元/月），无阈值、无概率。
     纯函数（无 IO），便于在无真实数据时用合成数据单测可复现性。
     """
 
     primary = cfg.metrics.primary
+    decision: dict[str, str] = {"rule": cfg.decision.rule}
     results: dict[str, Any] = {}
     production_pipe: Any = None
     for name in cfg.models.active:
-        pipe = build_model(
-            name, seed=cfg.seed, params=cfg.models.params.get(name, {})
-        )
+        pipe = build_model(name, seed=cfg.seed, params=cfg.models.params.get(name, {}))
         pipe.fit(x_train, y_train)
 
-        val_score = pipe.predict_proba(x_val)[:, 1]
-        decision = find_threshold(y_val, val_score, grid=cfg.decision.threshold_grid)
-        val_pred = decide(val_score, decision["threshold"])
-        val_metrics = compute_metrics(y_val, val_score, val_pred)
+        val_pred = decide(pipe.predict(x_val))
+        val_metrics = compute_metrics(y_val, val_pred)
 
-        test_score = pipe.predict_proba(x_test)[:, 1]
-        test_pred = decide(test_score, decision["threshold"])
-        test_metrics = compute_metrics(y_test, test_score, test_pred)
+        test_pred = decide(pipe.predict(x_test))
+        test_metrics = compute_metrics(y_test, test_pred)
         test_slices = compute_slice_metrics(
-            x_test, y_test, test_score, slices, source_to_built, primary
+            x_test, y_test, test_pred, slices, source_to_built, primary
         )
 
         results[name] = {
@@ -148,12 +145,12 @@ def compare_global_importance(
 ) -> dict[str, Any]:
     """B8：SHAP 平均|贡献| 与 置换重要性 对照，产出可写进报告的表格数据。
 
-    背景数据只从训练集分层采样（不碰测试集）；对照表按 SHAP 排名排列，
+    背景数据只从训练集随机采样（不碰测试集）；对照表按 SHAP 排名排列，
     额外记录置换排名，供 eval.md 说明两者差异的原因。纯函数（无 IO）。
     """
 
     background = sample_background(
-        x_train, y_train, cfg.explain.background_samples, cfg.explain.background_seed
+        x_train, cfg.explain.background_samples, cfg.explain.background_seed
     )
     sample = x_train.head(sample_rows) if len(x_train) > sample_rows else x_train
     y_sample = np.asarray(y_train)[: len(sample)]
@@ -161,9 +158,7 @@ def compare_global_importance(
     shap_imp = global_importance(model, background, sample)
     perm_imp = permutation_importance_df(model, sample, y_sample, seed=cfg.seed)
 
-    perm_rank = {
-        str(feature): i + 1 for i, feature in enumerate(perm_imp["feature"].tolist())
-    }
+    perm_rank = {str(feature): i + 1 for i, feature in enumerate(perm_imp["feature"].tolist())}
     perm_mean = {
         str(feature): float(value)
         for feature, value in zip(
@@ -218,13 +213,23 @@ def _read_data_fingerprint(manifest_path: Path) -> str:
 
 def _read_split(path: Path, label: str) -> tuple[pd.DataFrame, np.ndarray]:
     if not path.exists():
-        raise ConfigError(
-            f"切分数据不存在：{path}。请先运行 `boss prepare` 生成 data/processed/。"
-        )
+        raise ConfigError(f"切分数据不存在：{path}。请先运行 `boss prepare` 生成 data/processed/。")
     df = pd.read_parquet(path)
     if label not in df.columns:
         raise ConfigError(f"切分数据缺少标签列 {label!r}：{path}")
     return build_features(df), df[label].to_numpy()
+
+
+def _target_stats(target: np.ndarray) -> dict[str, Any]:
+    """切分的目标分布统计（元/月）；写进报告供对照。"""
+
+    values = np.asarray(target, dtype=float)
+    return {
+        "rows": int(len(values)),
+        "target_mean": float(values.mean()),
+        "target_median": float(np.median(values)),
+        "target_std": float(np.std(values, ddof=0)),
+    }
 
 
 def _save_bundle_best_effort(
@@ -245,7 +250,7 @@ def _save_bundle_best_effort(
         "model_name": cfg.models.production,
         "features": list(FEATURE_ORDER),
         "decision": report["models"][cfg.models.production]["decision"],
-        "contribution_unit": "log-odds",
+        "contribution_unit": "cny_per_month",
         "primary_metric": cfg.metrics.primary,
         "metrics": report["models"][cfg.models.production],
         "config_fingerprint": config_fp,
@@ -271,22 +276,25 @@ def run_train(
 
     dataset = {
         "label": cfg.label.name,
-        "train": {"rows": int(len(y_train)), "positive_rate": float(y_train.mean())},
-        "val": {"rows": int(len(y_val)), "positive_rate": float(y_val.mean())},
-        "test": {"rows": int(len(y_test)), "positive_rate": float(y_test.mean())},
+        "train": _target_stats(y_train),
+        "val": _target_stats(y_val),
+        "test": _target_stats(y_test),
     }
 
     results, production_pipe = train_and_evaluate(
-        x_train, y_train, x_val, y_val, x_test, y_test,
-        cfg, source_to_built, slices,
+        x_train,
+        y_train,
+        x_val,
+        y_val,
+        x_test,
+        y_test,
+        cfg,
+        source_to_built,
+        slices,
     )
     data_fp = _read_data_fingerprint(resolve_path(cfg.paths.manifest))
-    explain_compare = compare_global_importance(
-        production_pipe, x_train, y_train, cfg
-    )
-    report = build_report(
-        results, cfg, config_fp, data_fp, dataset, explain_compare
-    )
+    explain_compare = compare_global_importance(production_pipe, x_train, y_train, cfg)
+    report = build_report(results, cfg, config_fp, data_fp, dataset, explain_compare)
 
     reports_dir = resolve_path(cfg.paths.reports_dir)
     paths = write_reports(report, reports_dir)

@@ -17,10 +17,13 @@ def _frame(n: int = 1000) -> pd.DataFrame:
             "公司名称": [f"公司{i}" for i in range(n)],
             "职位": ["后端工程师"] * n,
             "地区": ["北京"] * n,
-            "monthly_salary": rng.integers(5000, 30000, n),
+            "monthly_salary_max": rng.integers(5000, 30000, n).astype("float64"),
         }
     )
-    frame["high_salary"] = (frame["monthly_salary"] >= 15000).astype("int8")
+    # 分位桶只用于分层切分，不进入模型
+    frame["__salary_bin__"] = pd.qcut(
+        frame["monthly_salary_max"], q=5, duplicates="drop", labels=False
+    ).astype(int)
     return frame
 
 
@@ -31,22 +34,25 @@ def _split(frame: pd.DataFrame, **overrides: object) -> dict[str, pd.DataFrame]:
         "test_ratio": 0.15,
         "seed": 42,
         "entity_keys": ENTITY_KEYS,
-        "stratify_col": "high_salary",
+        "stratify_col": "__salary_bin__",
+        "target_col": "monthly_salary_max",
         "min_rows_per_split": 50,
         "stratify_tolerance": 0.02,
+        "max_attempts": 64,
     }
     params.update(overrides)
     return split_dataset(frame, **params)  # type: ignore[arg-type]
 
 
-def test_split_sizes_and_stratification() -> None:
+def test_split_sizes_and_target_mean_tolerance() -> None:
     frame = _frame()
     splits = _split(frame)
 
     assert sum(len(part) for part in splits.values()) == len(frame)
-    overall = frame["high_salary"].mean()
+    overall = float(frame["monthly_salary_max"].mean())
     for part in splits.values():
-        assert abs(part["high_salary"].mean() - overall) <= 0.02
+        mean = float(part["monthly_salary_max"].mean())
+        assert abs(mean - overall) / overall <= 0.02
     assert all(len(part) > 0 for part in splits.values())
 
 
@@ -80,6 +86,12 @@ def test_split_rejects_too_few_rows() -> None:
 
 
 def test_split_rejects_unknown_stratify_column() -> None:
-    frame = _frame().drop(columns=["high_salary"])
+    frame = _frame().drop(columns=["__salary_bin__"])
     with pytest.raises(SchemaError, match="stratify_by"):
+        _split(frame)
+
+
+def test_split_rejects_unknown_target_column() -> None:
+    frame = _frame().drop(columns=["monthly_salary_max"])
+    with pytest.raises(SchemaError, match="target_col"):
         _split(frame)
