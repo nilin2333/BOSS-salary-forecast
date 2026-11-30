@@ -1,12 +1,11 @@
-"""B：模型共用的预处理器（任务 M5 / X1）。
+"""B：回归流水线的共享预处理器（任务 M5 / M6）。
 
-设计约束（来自经验：训练↔推理特征工件必须强一致）：
-- ``build_features``（A）产出固定 12 列；这里只负责把它们送进 Pipeline。
-- 分类列用 ``OneHotEncoder(handle_unknown="ignore")`` —— 词表随 Pipeline 保存，
-  推理时复用，禁止在推理侧重建编码器。
-- 数值列 ``passthrough`` 不缩放（树模型不需要；线性模型系数量级差异由正则控制，
-  且缩放会引入「训练集统计量」工件，保持最简更易复现）。
-- ``original_feature_slices`` 把编码后的列索引映射回原始特征，供 SHAP 聚合 one-hot 贡献。
+设计约束：
+- 每个特征一个独立 transformer，名字即原始特征名，方便解释层把 one-hot 列
+  聚合回原始特征（见 ``original_feature_slices``）；
+- 数值列透传，分类列 OneHotEncoder(handle_unknown="ignore")：推理时遇到训练集
+  没见过的取值不会崩，只会全部编码为 0；
+- 特征顺序唯一真相是 ``boss.features.build.MODEL_COLUMNS``。
 """
 
 from __future__ import annotations
@@ -14,7 +13,12 @@ from __future__ import annotations
 from sklearn.compose import ColumnTransformer
 from sklearn.preprocessing import OneHotEncoder
 
-#: 数值特征（build_features 产出，顺序固定）
+from boss.features.build import MODEL_COLUMNS
+
+#: 模型输入顺序（与 A 的 build_features 输出逐列一致）
+FEATURE_ORDER: list[str] = list(MODEL_COLUMNS)
+
+#: 数值列：原样透传（每列一个独立 transformer）
 NUMERIC_FEATURES: tuple[str, ...] = (
     "title_len",
     "is_senior",
@@ -25,7 +29,7 @@ NUMERIC_FEATURES: tuple[str, ...] = (
     "benefit_count",
 )
 
-#: 分类特征（build_features 产出，顺序固定）
+#: 分类列：OneHot 编码（每列一个独立 transformer）
 CATEGORICAL_FEATURES: tuple[str, ...] = (
     "city",
     "company_type",
@@ -34,57 +38,37 @@ CATEGORICAL_FEATURES: tuple[str, ...] = (
     "education",
 )
 
-#: Pipeline 输入的特征顺序（必须与 features/build.py 的 MODEL_COLUMNS 逐列一致；
-#: 测试会守住这条，防止 SHAP 贡献顺序与规范特征漂移）
-FEATURE_ORDER: tuple[str, ...] = (
-    "title_len",
-    "is_senior",
-    "is_architect",
-    "is_intern",
-    "is_urgent",
-    "city",
-    "company_type",
-    "company_size",
-    "experience",
-    "education",
-    "skill_count",
-    "benefit_count",
-)
-
 
 def build_preprocessor() -> ColumnTransformer:
-    """构造与模型绑定的预处理器；每个模型工厂各自调用，保证同构。"""
+    """构造共享预处理器：数值透传 + 分类 OneHot，每个特征一个 transformer。"""
 
-    return ColumnTransformer(
-        transformers=[
-            ("num", "passthrough", list(NUMERIC_FEATURES)),
-            (
-                "cat",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
-                list(CATEGORICAL_FEATURES),
-            ),
-        ],
+    transformers: list[tuple[str, str | OneHotEncoder, list[str]]] = [
+        (name, "passthrough", [name]) for name in NUMERIC_FEATURES
+    ]
+    transformers.extend(
+        (
+            name,
+            OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+            [name],
+        )
+        for name in CATEGORICAL_FEATURES
     )
+    return ColumnTransformer(transformers=transformers, remainder="drop")
 
 
 def original_feature_slices(pre: ColumnTransformer) -> dict[str, list[int]]:
-    """编码后列索引 → 原始特征。
+    """把编码空间的列索引按原始特征分组；索引顺序与 ``pre.transform`` 输出一致。
 
-    ColumnTransformer.get_feature_names_out() 的命名：
-      数值列 -> ``num__<原始名>``
-      分类列 -> ``cat__<原始名>_<取值>``
-    返回 {原始特征: [编码列索引, ...]}，键顺序与 FEATURE_ORDER 一致。
+    输出列名形如 ``<transformer>__<column>``（passthrough）或
+    ``<transformer>__<column>_<category>``（one-hot），前缀即原始特征名。
     """
 
-    names = list(pre.get_feature_names_out())
-    out: dict[str, list[int]] = {feature: [] for feature in FEATURE_ORDER}
-    for index, name in enumerate(names):
-        if name.startswith("num__"):
-            out[name[len("num__"):]].append(index)
-        elif name.startswith("cat__"):
-            rest = name[len("cat__"):]
-            for feature in CATEGORICAL_FEATURES:
-                if rest == feature or rest.startswith(feature + "_"):
-                    out[feature].append(index)
-                    break
-    return out
+    slices: dict[str, list[int]] = {feature: [] for feature in FEATURE_ORDER}
+    for index, out_name in enumerate(pre.get_feature_names_out()):
+        prefix = str(out_name).split("__", 1)[0]
+        if prefix in slices:
+            slices[prefix].append(index)
+    missing = [feature for feature, columns in slices.items() if not columns]
+    if missing:
+        raise ValueError(f"预处理器输出缺少特征列：{missing}")
+    return slices

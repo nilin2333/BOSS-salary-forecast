@@ -3,7 +3,7 @@
 三条断言（docs/design.md 第 7 节）：
 1. 禁用列不得进入模型输入（按列名 + 关键词双查）；
 2. 同一实体 `(公司名称, 职位, 地区)` 不得跨切分；
-3. 标签必须与月薪阈值口径一致（防止手改标签/口径漂移）。
+3. 回归目标必须是合法区间内的有限月薪（防止单位错误、解析失败与手工改坏）。
 
 数据没有时间字段，原计划的「特征时间 ≤ 预测时点」断言不适用：
 任务书扩展项允许「实体不跨切分」作为防泄漏证据，理由见 docs/adr/0001-split.md。
@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -113,47 +114,34 @@ def assert_entities_disjoint(
                 )
 
 
-def assert_label_consistency(
+def assert_target_consistency(
     df: pd.DataFrame,
-    threshold_cny: float,
+    target_col: str,
     *,
-    label_col: str = "high_salary",
-    salary_col: str = "monthly_salary",
+    min_cny: float,
+    max_cny: float,
 ) -> None:
-    """标签必须严格等于「月薪中位数 >= 阈值」，不允许手工改标签。
+    """回归目标必须是 [min_cny, max_cny] 内的有限数值，且不允许缺失。
 
-    先检查标签原始取值只能是 0/1，再用 astype 比较：
-    否则 1.9 / 0.9 这类小数会被静默截断成 1 / 0，把脏标签放过去。
+    这是目标契约：挡住单位错误（如把「元」写成「K」）、解析失败和手工改坏的目标值。
     """
-    assert_columns_present(df, [label_col, salary_col], what="标签一致性检查")
-    if df[salary_col].isna().any():
-        bad_rows = df.index[df[salary_col].isna()].tolist()
+    assert_columns_present(df, [target_col], what="目标一致性检查")
+    series = df[target_col]
+    if not pd.api.types.is_numeric_dtype(series) or pd.api.types.is_bool_dtype(series):
         raise LeakageError(
-            "标签口径",
-            "存在缺失月薪的行，标签不可信",
-            columns=[salary_col],
-            rows=bad_rows,
+            "目标口径",
+            f"{target_col} 必须是数值列，实际 dtype={series.dtype}",
+            columns=[target_col],
         )
 
-    raw_labels = df[label_col]
-    invalid = raw_labels.isna() | ~raw_labels.isin([0, 1])
+    values = series.astype("float64")
+    invalid = values.isna() | ~np.isfinite(values) | (values < min_cny) | (values > max_cny)
     if bool(invalid.any()):
         raise LeakageError(
-            "标签口径",
-            f"{label_col} 的取值只能为 0/1，出现非整数或缺失值",
-            columns=[label_col],
+            "目标口径",
+            f"{target_col} 必须落在 [{min_cny:g}, {max_cny:g}] 元/月之间，且不能缺失",
+            columns=[target_col],
             rows=df.index[invalid].tolist(),
-        )
-
-    expected = (df[salary_col].astype("float64") >= threshold_cny).astype("int8")
-    actual = raw_labels.astype("int8")
-    mismatch = expected != actual
-    if bool(mismatch.any()):
-        raise LeakageError(
-            "标签口径",
-            f"标签与「{salary_col} >= {threshold_cny:g}」不一致",
-            columns=[label_col, salary_col],
-            rows=df.index[mismatch].tolist(),
         )
 
 

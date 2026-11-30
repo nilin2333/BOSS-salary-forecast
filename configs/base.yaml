@@ -1,4 +1,4 @@
-# BOSS 直聘薪资预测 —— 唯一数字真相（负责人：B）
+# BOSS 直聘月薪预测 —— 唯一数字真相（负责人：B）
 # 规则：
 #   1. 代码里不出现任何口径数字；所有切分/种子/阈值/超参/路径/门禁阈值只在这里。
 #   2. 本文每个键在 docs/design.md 第 8 节都有解释；改值必须同步 design.md + ADR。
@@ -18,40 +18,46 @@ paths:
   shap_dir: reports/shap
   models_dir: models
 
-# 标签口径（design.md §3.2 / ADR 0002）：月薪中位数 >= 15000 为高薪
+# 目标口径（design.md §3.2 / ADR 0004）：预测岗位薪资区间内的最高月薪，单位元/月，回归任务
 label:
-  name: high_salary
-  salary_threshold_cny: 15000
-  parse: range_midpoint
+  name: monthly_salary_max
+  unit: cny_per_month
+  transform: none
+  parse: range_max
+  # 合法区间只用于目标契约断言，不参与训练或输出
+  valid_min_cny: 1000
+  valid_max_cny: 200000
   annual_months: 12
   workdays_per_month: 21.75
   hours_per_day: 8
   include_bonus: false
 
-# 切分口径（design.md §3.3 / ADR 0001）：无时间字段，按标签分层随机 70/15/15
+# 切分口径（design.md §3.3 / ADR 0001）：无时间字段，按目标分位桶分层随机 70/15/15
 split:
   train_ratio: 0.70
   val_ratio: 0.15
   test_ratio: 0.15
   seed: *SEED
   entity_keys: [公司名称, 职位, 地区]
-  stratify_by: high_salary
+  # 分位桶只用于分层切分，不进入模型、不作为输出
+  stratify_bins: 5
   stratify_tolerance: 0.02
+  # 目标均值容差不满足时，按 seed+offset 尝试的最大次数（确定性重试）
+  max_attempts: 64
   min_rows_per_split: 500
 
 clean:
   dedup_keep: first
 
-# 指标口径（ADR 0002）：主 PR-AUC，辅 ROC-AUC + Brier
+# 指标口径（ADR 0003）：主 MAE（元/月），辅 RMSE + R²
 metrics:
-  primary: pr_auc
-  secondary: [roc_auc, brier]
+  primary: mae
+  secondary: [rmse, r2]
 
-# 决策规则（ADR 0002）：验证集上选 F1 最大的阈值；不写死 0.5
+# 决策规则（ADR 0003）：直接使用回归点预测，不设阈值、不输出概率
 decision:
-  rule: threshold_max_f1
+  rule: point_estimate
   search: val
-  threshold_grid: 100
 
 # 门禁阈值（D 执行，B 提供指标；初值待首版报告校准，调整须改 ADR）
 gate:
@@ -62,14 +68,13 @@ gate:
 # production 是打进模型包的那个。加模型只需新建 src/boss/models/<name>.py
 # 并在这里 active 加名字，train 调用方一行不改。
 models:
-  active: [dummy, logistic, histgb]
+  active: [dummy, ridge, histgb]
   production: histgb
   params:
     dummy:
-      strategy: stratified
-    logistic:
-      max_iter: 1000
-      C: 1.0
+      strategy: median
+    ridge:
+      alpha: 1.0
     histgb:
       max_iter: 300
       learning_rate: 0.05
@@ -78,8 +83,8 @@ models:
 
 # SHAP 解释口径（M6）
 explain:
-  # 背景数据只从训练集分层采样，份数写进报告；不碰测试集
+  # 背景数据只从训练集采样，份数写进报告；不碰测试集
   background_samples: 200
   background_seed: *SEED
-  # expected_value + Σ贡献 与原始输出(log-odds)的容差
+  # expected_value + Σ贡献 与原始预测值（元/月）的容差
   additivity_tolerance: 1.0e-6

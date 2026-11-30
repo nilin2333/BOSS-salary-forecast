@@ -1,9 +1,10 @@
-"""B（M5）：指标计算与切片指标。纯函数单测，不读真实数据。"""
+"""B（M5）：回归指标计算与切片指标。纯函数单测，不读真实数据。"""
 
 from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from boss.evaluation import compute_metrics, compute_slice_metrics
 from boss.features.build import MODEL_COLUMNS
@@ -17,28 +18,34 @@ def test_feature_order_matches_build_single_source_of_truth() -> None:
     assert list(FEATURE_ORDER) == list(MODEL_COLUMNS)
 
 
-def test_compute_metrics_perfect_ranking() -> None:
-    y_true = np.array([0, 0, 1, 1])
-    y_score = np.array([0.1, 0.4, 0.6, 0.9])
-    metrics = compute_metrics(y_true, y_score, (y_score >= 0.5).astype(int))
-    assert metrics["roc_auc"] == 1.0
-    assert metrics["pr_auc"] > 0.99
-    assert 0.0 <= metrics["brier"] <= 1.0
-    assert metrics["precision"] == 1.0
-    assert metrics["recall"] == 1.0
-    assert metrics["f1"] == 1.0
+def test_compute_metrics_perfect_prediction() -> None:
+    y_true = np.array([10000.0, 20000.0, 30000.0])
+    metrics = compute_metrics(y_true, y_true)
+    assert metrics["mae"] == pytest.approx(0.0)
+    assert metrics["rmse"] == pytest.approx(0.0)
+    assert metrics["r2"] == pytest.approx(1.0)
 
 
-def test_compute_metrics_no_pred_omits_threshold_metrics() -> None:
-    metrics = compute_metrics([0, 1], [0.2, 0.8])
-    assert "pr_auc" in metrics
-    assert "precision" not in metrics
+def test_compute_metrics_mae_rmse_r2_values() -> None:
+    y_true = np.array([10000.0, 20000.0])
+    y_pred = np.array([12000.0, 18000.0])
+    metrics = compute_metrics(y_true, y_pred)
+    assert metrics["mae"] == pytest.approx(2000.0)
+    assert metrics["rmse"] == pytest.approx(2000.0)
+    # 残差平方和 8e6 / 总平方和 5e7 → R² = 0.84
+    assert metrics["r2"] == pytest.approx(0.84)
+
+
+def test_compute_metrics_has_no_classification_fields() -> None:
+    metrics = compute_metrics([10000.0, 20000.0], [11000.0, 19000.0])
+    assert set(metrics) == {"mae", "rmse", "r2"}
 
 
 def test_compute_metrics_degenerate_slice_returns_nan_not_crash() -> None:
-    # 单类标签时 roc_auc 抛 ValueError，应记 NaN 而不是崩
-    metrics = compute_metrics([0, 0], [0.1, 0.2])
-    assert np.isnan(metrics["roc_auc"])
+    # 单样本时 R² 抛 ValueError，应记 NaN 而不是崩
+    metrics = compute_metrics([20000.0], [19000.0])
+    assert metrics["mae"] == pytest.approx(1000.0)
+    assert np.isnan(metrics["r2"])
 
 
 def test_slice_metrics_groups_by_features_yaml_groups() -> None:
@@ -50,8 +57,8 @@ def test_slice_metrics_groups_by_features_yaml_groups() -> None:
             "experience": rng.choice(["1-3年", "3-5年"], n),
         }
     )
-    y_true = (df["city"] == "北京").astype(int).to_numpy()
-    y_score = np.where(y_true == 1, 0.9, 0.1) + rng.normal(0, 0.01, n)
+    y_true = np.where(df["city"] == "北京", 20000.0, 12000.0)
+    y_pred = y_true + rng.normal(0, 500, n)
     slices = {
         "city_tier": {
             "source": "地区",
@@ -59,13 +66,13 @@ def test_slice_metrics_groups_by_features_yaml_groups() -> None:
         }
     }
     source_to_built = {"地区": "city"}
-    out = compute_slice_metrics(
-        df, y_true, y_score, slices, source_to_built, "pr_auc", min_rows=10
-    )
+    out = compute_slice_metrics(df, y_true, y_pred, slices, source_to_built, "mae", min_rows=10)
     assert "city_tier" in out
     groups = out["city_tier"]["groups"]
     assert "一线" in groups and "二线" in groups
     assert groups["一线"]["rows"] == 80
     assert groups["二线"]["rows"] == 40
+    assert groups["二线"]["target_mean"] == pytest.approx(12000.0)
+    assert groups["二线"]["mae"] >= 0.0
     # 未命中分组表的值会归到「其他」
     assert set(groups).issubset({"一线", "二线", "其他"})

@@ -19,22 +19,22 @@
 
 | 产物 | 说明 |
 |---|---|
-| `data/processed/{train,val,test}.parquet` | 清洗后数据，含 `monthly_salary`、`high_salary`；不含任何薪资原始列 |
-| `data/manifest.json` | 原始 sha256、行数、sheet 分布、各切分行数/标签分布/列清单/内容指纹、配置与特征指纹、清洗规则计数 |
+| `data/processed/{train,val,test}.parquet` | 清洗后数据，含回归目标 `monthly_salary_max`（薪资区间最高值）；不含任何薪资原始列，也不再有 `high_salary` |
+| `data/manifest.json` | 原始 sha256、行数、sheet 分布、各切分行数/目标均值·中位数·标准差/列清单/内容指纹、配置与特征指纹、清洗规则计数 |
 | `data/processed/cleaning_log.json` | R1–R10 每条规则的影响行数与说明 |
 
 ## 只做
 
 1. 合并 3 个 sheet（R1），按 `(公司名称,职位,地区)` 去重（R2），删「最高 < 最低」（R3）；
-2. 从 `薪酬` 文本解析月薪中位数并构造标签（R4/R8），删除薪资原始列（R9）；
+2. 从 `薪酬` 文本解析薪资区间最高值作为回归目标（R4/R8），删除薪资原始列（R9）；
 3. 修复两处采集串列：学历「N个月」→未知（R5），经验「N天/周」→实习（R6）；
 4. 防泄漏断言 + 字段契约校验（R10，全部在切分与实体断言之后执行）：
    - 禁用列 / 薪资关键词不得出现在输入字段与 `build_features` 的输出；
    - 三个切分实体键两两不相交；
-   - `high_salary` 必须严格等于 `monthly_salary >= label.salary_threshold_cny`，且原始取值只能是 0/1；
+   - `monthly_salary_max` 必须是 `[label.valid_min_cny, label.valid_max_cny]` 内的有限数值，不能缺失；
    - 清洗后数据符合 `input_fields` 的 dtype 与 allowed 取值（只校验，不转换）；
    - `build_features` 的输出列与 `model_features` 的名称、顺序、类型完全一致；
-5. 按标签分层 70/15/15（`split.*`），校验每份行数下限与分层容差；
+5. 用 `monthly_salary_max` 的 5 个分位桶分层 70/15/15（`split.stratify_bins`），校验每份行数下限与目标均值容差；分位桶写盘前删除；
 6. 写 parquet + manifest + 清洗日志；同一配置重复执行，manifest 逐字节一致。
 
 ## 不做
@@ -48,14 +48,14 @@
 
 | 检查 | 命令 | 预期 |
 |---|---|---|
-| 单测 | `uv run pytest tests/unit/test_clean.py tests/unit/test_split.py tests/unit/test_schema_contract.py tests/unit/test_features.py tests/unit/test_prepare.py -q` | 全绿（A 的 8 个测试文件共 73 passed） |
+| 单测 | `uv run pytest tests/unit -q` | 全绿（回归改造后 92 passed） |
 | 端到端 | `uv run boss prepare` | 三份 parquet + manifest + cleaning_log；日志出现 R1–R10 |
 | 可复现 | 连跑两次 `boss prepare` | `data/manifest.json` 的 SHA256 一致 |
 | 防泄漏反例 | `features.yaml` 的 `model_features` 临时加 `average_salary` | 抛 `LeakageError`，指出列名 |
 | 实体反例 | 把同一 `(公司,职位,地区)` 复制到两个切分再校验 | 抛 `LeakageError`（实体跨切分） |
-| 标签反例 | 手工改一条 `high_salary` 与月薪不符 | 抛 `LeakageError`（标签口径） |
+| 标签反例 | 手工把一条 `monthly_salary_max` 改成 0 或 500000 | 抛 `LeakageError`（目标口径） |
 | 配置缺键 | 删掉 `base.yaml` 的 `split.seed` | 报错指出 `split.seed`，不继续执行 |
-| 口径一致 | 随机抽 `split.seed` / `label.salary_threshold_cny` / `split.entity_keys` | 文档、配置、代码三处同一个值 |
+| 口径一致 | 随机抽 `split.seed` / `label.valid_max_cny` / `split.entity_keys` | 文档、配置、代码三处同一个值 |
 
 ## 错误契约
 

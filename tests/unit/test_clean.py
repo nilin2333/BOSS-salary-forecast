@@ -9,24 +9,26 @@ from boss.data.clean import (
     dedupe_jobs,
     normalize_education,
     normalize_experience,
-    parse_monthly_salary,
+    parse_monthly_salary_max,
 )
 
 ENTITY_KEYS = ["公司名称", "职位", "地区"]
 
 
 def _parse(text: object) -> float:
-    return parse_monthly_salary(text, annual_months=12, workdays_per_month=21.75, hours_per_day=8)
+    return parse_monthly_salary_max(
+        text, annual_months=12, workdays_per_month=21.75, hours_per_day=8
+    )
 
 
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("15-25K", 20000.0),
-        ("15-25K·13薪", 20000.0),
-        ("8千-1.2万", 10000.0),
-        ("100-200元/天", 150 * 21.75),
-        ("10-20元/时", 15 * 21.75 * 8),
+        ("15-25K", 25000.0),
+        ("15-25K·13薪", 25000.0),
+        ("8千-1.2万", 12000.0),
+        ("100-200元/天", 200 * 21.75),
+        ("10-20元/时", 20 * 21.75 * 8),
     ],
 )
 def test_parse_monthly_salary(text: str, expected: float) -> None:
@@ -39,9 +41,9 @@ def test_parse_monthly_salary_unparsed(text: object) -> None:
 
 
 def test_parse_uses_configured_hours_per_day() -> None:
-    assert parse_monthly_salary(
+    assert parse_monthly_salary_max(
         "10-20元/时", annual_months=12, workdays_per_month=20, hours_per_day=10
-    ) == pytest.approx(15 * 20 * 10)
+    ) == pytest.approx(20 * 20 * 10)
 
 
 def test_normalize_education() -> None:
@@ -169,7 +171,7 @@ def test_dedupe_jobs_keeps_one_per_entity() -> None:
 
 def _clean(frame: pd.DataFrame, **overrides: object) -> tuple[pd.DataFrame, CleanReport]:
     params: dict[str, object] = {
-        "salary_threshold_cny": 15000,
+        "target_col": "monthly_salary_max",
         "entity_keys": ENTITY_KEYS,
         "dedup_keep": "first",
         "annual_months": 12,
@@ -185,9 +187,15 @@ def test_clean_jobs_rules_and_label() -> None:
 
     # R2 去重删 1 行，R3 删 1 行
     assert len(cleaned) == 4
-    # 标签：A=20K 正例，B=9K 负例，D≈3.26K 负例，E=15.5K 正例
-    labels = dict(zip(cleaned["公司名称"], cleaned["high_salary"], strict=True))
-    assert labels == {"A公司": 1, "B公司": 0, "D公司": 0, "E公司": 1}
+    # 连续目标（区间上限）：A=25K，B=10K，D=200×21.75，E=16K
+    targets = dict(zip(cleaned["公司名称"], cleaned["monthly_salary_max"], strict=True))
+    assert targets == pytest.approx(
+        {"A公司": 25000.0, "B公司": 10000.0, "D公司": 200 * 21.75, "E公司": 16000.0}
+    )
+
+    # 输出含回归目标、不含二分类标签
+    assert "monthly_salary_max" in cleaned.columns
+    assert "high_salary" not in cleaned.columns
 
     # 薪资原始列必须被删掉，只留标签
     assert "薪酬" not in cleaned.columns
@@ -208,6 +216,9 @@ def test_clean_jobs_rules_and_label() -> None:
     assert rules["R3"].affected_rows == 1
     assert rules["R5"].affected_rows == 1
     assert rules["R6"].affected_rows == 1
+    # R8：记录目标的均值与中位数（元/月；取各自区间上限）
+    assert "均值 13838" in rules["R8"].detail
+    assert "中位数 13000" in rules["R8"].detail
 
 
 def test_clean_jobs_logs_last_kept_when_configured() -> None:
@@ -221,7 +232,7 @@ def test_clean_jobs_rejects_unknown_dedup_keep() -> None:
         _clean(_raw_frame(), dedup_keep="newest")
 
 
-def test_clean_jobs_threshold_boundary() -> None:
+def test_clean_jobs_target_is_continuous_range_max() -> None:
     frame = pd.DataFrame(
         {
             "公司名称": ["X", "Y"],
@@ -238,4 +249,13 @@ def test_clean_jobs_threshold_boundary() -> None:
         }
     )
     cleaned, _ = _clean(frame)
-    assert cleaned["high_salary"].tolist() == [1, 0]
+    # 连续目标：取区间上限，不再按阈值压成 0/1
+    assert cleaned["monthly_salary_max"].tolist() == [15000.0, 14000.0]
+
+
+def test_clean_jobs_drops_targets_outside_valid_range() -> None:
+    cleaned, report = _clean(_raw_frame(), valid_min_cny=5000, valid_max_cny=18000)
+    # A=25K 高于上限、D=4.35K 低于下限，均被 R4 删除；B/E 取区间上限 10K/16K
+    assert cleaned["monthly_salary_max"].tolist() == pytest.approx([10000.0, 16000.0])
+    rules = {rule.rule_id: rule for rule in report.rules}
+    assert rules["R4"].affected_rows == 2

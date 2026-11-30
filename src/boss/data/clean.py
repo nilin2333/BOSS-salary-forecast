@@ -1,9 +1,10 @@
-"""A：数据清洗与标签构造（任务 M4，口径见 docs/design.md 3.1 / 3.2）。
+"""A：数据清洗与目标构造（任务 M4，口径见 docs/design.md 3.1 / 3.2）。
 
 设计原则：
 - 每条规则编号 R1–R9，记录影响行数，供清洗日志与 manifest 使用；
-- 阈值、折算参数由调用方从 configs/base.yaml 传入，本模块不写死口径数字；
-- 清洗后的数据里不保留任何薪资原始列，只留标签，降低下游误用风险。
+- 折算参数由调用方从 configs/base.yaml 传入，本模块不写死口径数字；
+- 清洗后的数据里只保留目标列（月薪区间最高值）作为回归目标，不保留任何薪资原始文本列，
+  降低下游误用风险。
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from typing import Any
 
 import pandas as pd
 
-# 薪资文本：数字 + 可选单位（万/K/千）。区间用中位数，忽略「·13薪」。
+# 薪资文本：数字 + 可选单位（万/K/千）。区间取最高值，忽略「·13薪」。
 _NUM_UNIT = re.compile(r"(\d+(?:\.\d+)?)\s*(万|[kK]|千)?")
 _EXP_DAYS_PER_WEEK = re.compile(r"\d+天/周")
 _EDU_MONTHS = re.compile(r"\d+个月")
@@ -123,17 +124,18 @@ def _unit_multiplier(unit: str) -> float | None:
     return None
 
 
-def parse_monthly_salary(
+def parse_monthly_salary_max(
     text: object,
     *,
     annual_months: int,
     workdays_per_month: float,
     hours_per_day: float,
 ) -> float:
-    """把薪资文本解析为月薪中位数（元）。
+    """把薪资文本解析为「月薪区间最高值」（元/月）。
 
-    规则（design.md 3.2）：
-    - 区间取中位数；「·13薪」等年终奖不折算进月薪；
+    规则（design.md 3.2 / ADR 0004）：
+    - 区间取**上限**（15-25K → 25K），单值取该值本身；
+    - 「·13薪」等年终奖不折算进月薪；
     - 单位：K/千 = 1000，万 = 10000；
     - 周期：年薪 ÷ annual_months，日薪 × workdays_per_month，时薪 × 工作日 × hours_per_day。
     解析失败返回 NaN。三个折算参数必须由调用方从 base.yaml 传入，本函数不设默认值。
@@ -160,15 +162,15 @@ def parse_monthly_salary(
     values: list[float] = []
     for number, unit in pairs[:2]:
         values.append(float(number) * (_unit_multiplier(unit) or global_mult))
-    midpoint = sum(values) / len(values)
+    upper = max(values)
 
     if "年" in base:
-        return midpoint / annual_months
+        return upper / annual_months
     if "天" in base or "日" in base:
-        return midpoint * workdays_per_month
+        return upper * workdays_per_month
     if "时" in base:
-        return midpoint * workdays_per_month * hours_per_day
-    return midpoint
+        return upper * workdays_per_month * hours_per_day
+    return upper
 
 
 def normalize_experience(value: object) -> str:
@@ -221,17 +223,20 @@ def dedupe_jobs(
 def clean_jobs(
     df: pd.DataFrame,
     *,
-    salary_threshold_cny: float,
+    target_col: str,
     entity_keys: Sequence[str],
     dedup_keep: str,
     annual_months: int,
     workdays_per_month: float,
     hours_per_day: float,
+    valid_min_cny: float | None = None,
+    valid_max_cny: float | None = None,
 ) -> tuple[pd.DataFrame, CleanReport]:
-    """按 R1–R9 清洗并生成标签。
+    """按 R1–R9 清洗并构造回归目标（列名由 ``target_col`` 指定，通常为月薪区间最高值）。
 
     输入：多个 sheet concat 后的原始表（可选 source_sheet 列）。
-    输出：清洗后 DataFrame（含 monthly_salary、high_salary）+ 清洗报告。
+    输出：清洗后 DataFrame（含回归目标）+ 清洗报告。
+    给出 ``valid_min_cny`` / ``valid_max_cny`` 时，R4 一并删除目标区间外的样本。
     """
     report = CleanReport()
     work = df.copy()
@@ -263,24 +268,28 @@ def clean_jobs(
         work = work.loc[~bad].copy()
     report.add("R3", "删除「最高 < 最低」的坏行", "删除", dropped_r3, f"剩余 {len(work)} 行")
 
-    # R4：薪资文本 → 月薪中位数；解析失败即删除（标签不可得）
+    # R4：薪资文本 → 月薪区间最高值；解析失败或越界即删除（目标不可得/不可信）
     if "薪酬" not in work.columns:
-        raise KeyError("缺少「薪酬」列，无法构造标签")
-    work["monthly_salary"] = work["薪酬"].map(
-        lambda t: parse_monthly_salary(
+        raise KeyError("缺少「薪酬」列，无法构造目标")
+    work[target_col] = work["薪酬"].map(
+        lambda t: parse_monthly_salary_max(
             t,
             annual_months=annual_months,
             workdays_per_month=workdays_per_month,
             hours_per_day=hours_per_day,
         )
     )
-    unparsed = work["monthly_salary"].isna() | (work["monthly_salary"] <= 0)
+    unparsed = work[target_col].isna() | (work[target_col] <= 0)
+    if valid_min_cny is not None:
+        unparsed = unparsed | (work[target_col] < float(valid_min_cny))
+    if valid_max_cny is not None:
+        unparsed = unparsed | (work[target_col] > float(valid_max_cny))
     dropped_r4 = int(unparsed.sum())
     work = work.loc[~unparsed].copy()
     report.add(
         "R4",
-        "薪资文本解析为月薪中位数",
-        "解析失败删除",
+        "薪资文本解析为月薪区间最高值",
+        "解析失败或超出合法区间删除",
         dropped_r4,
         f"剩余 {len(work)} 行",
     )
@@ -324,15 +333,18 @@ def clean_jobs(
         f"缺失率 {miss_rate:.2%}",
     )
 
-    # R8：标签
-    work["high_salary"] = (work["monthly_salary"] >= salary_threshold_cny).astype("int8")
-    positives = int(work["high_salary"].sum())
+    # R8：回归目标
+    target = work[target_col].astype("float64")
     report.add(
         "R8",
-        f"构造标签 monthly_salary >= {salary_threshold_cny:g}",
-        "新增列 high_salary",
+        f"保留 {target_col} 作为回归目标（月薪区间最高值）",
+        "新增/保留目标列",
         len(work),
-        f"正例 {positives} 条，正例率 {positives / len(work):.2%}" if len(work) else "空表",
+        (
+            f"均值 {target.mean():.0f} 元/月，中位数 {target.median():.0f} 元/月"
+            if len(work)
+            else "空表"
+        ),
     )
 
     # R9：删除薪资原始列（标签已生成，原始列留在数据里只会诱发泄漏）
@@ -345,9 +357,6 @@ def clean_jobs(
         if col in work.columns:
             work[col] = work[col].astype("string")
 
-    keep_cols = [c for c in KEPT_COLUMNS if c in work.columns] + [
-        "monthly_salary",
-        "high_salary",
-    ]
+    keep_cols = [c for c in KEPT_COLUMNS if c in work.columns] + [target_col]
     work = work.loc[:, keep_cols].reset_index(drop=True)
     return work, report

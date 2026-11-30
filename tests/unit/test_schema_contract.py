@@ -9,8 +9,8 @@ from boss.data.schema import (
     SchemaError,
     assert_columns_present,
     assert_entities_disjoint,
-    assert_label_consistency,
     assert_no_banned_features,
+    assert_target_consistency,
     load_features_config,
     validate_frame,
     validate_model_features,
@@ -25,8 +25,7 @@ def _frame(company: str) -> pd.DataFrame:
             "公司名称": [company],
             "职位": ["后端"],
             "地区": ["北京"],
-            "monthly_salary": [20000.0],
-            "high_salary": [1],
+            "monthly_salary_max": [20000.0],
         }
     )
 
@@ -85,32 +84,40 @@ def test_entity_cross_split_detected() -> None:
     assert excinfo.value.rows == [("A", "后端", "北京")]
 
 
-def test_label_consistency_passes() -> None:
-    frame = pd.DataFrame({"monthly_salary": [14000.0, 15000.0, 20000.0], "high_salary": [0, 1, 1]})
-    assert_label_consistency(frame, 15000)
+def test_target_consistency_passes_for_valid_salary() -> None:
+    frame = pd.DataFrame({"monthly_salary_max": [1000.0, 8000.0, 20000.0, 200000.0]})
+    assert_target_consistency(frame, "monthly_salary_max", min_cny=1000, max_cny=200000)
 
 
-def test_label_consistency_detects_manual_edit() -> None:
-    frame = pd.DataFrame({"monthly_salary": [14000.0, 16000.0], "high_salary": [0, 0]})
-    with pytest.raises(LeakageError, match="标签口径") as excinfo:
-        assert_label_consistency(frame, 15000)
-    assert excinfo.value.rule == "标签口径"
-    assert excinfo.value.columns == ["high_salary", "monthly_salary"]
-    assert excinfo.value.rows == [1]
+def test_target_consistency_detects_missing_column() -> None:
+    with pytest.raises(SchemaError, match="缺少列"):
+        assert_target_consistency(
+            pd.DataFrame({"salary": [1.0]}), "monthly_salary_max", min_cny=1000, max_cny=200000
+        )
 
 
-@pytest.mark.parametrize("bad_label", [1.9, 0.9, -1, 2])
-def test_label_consistency_rejects_non_binary_labels(bad_label: float) -> None:
-    """1.9 不能被 astype("int8") 静默截断成 1 而放过去。"""
-    frame = pd.DataFrame({"monthly_salary": [20000.0], "high_salary": [bad_label]})
-    with pytest.raises(LeakageError, match="只能为 0/1"):
-        assert_label_consistency(frame, 15000)
+def test_target_consistency_detects_string_column() -> None:
+    frame = pd.DataFrame({"monthly_salary_max": ["20000", "9000"]})
+    with pytest.raises(LeakageError, match="数值列") as excinfo:
+        assert_target_consistency(frame, "monthly_salary_max", min_cny=1000, max_cny=200000)
+    assert excinfo.value.rule == "目标口径"
 
 
-def test_label_consistency_rejects_missing_salary() -> None:
-    frame = pd.DataFrame({"monthly_salary": [None], "high_salary": [0]})
-    with pytest.raises(LeakageError, match="缺失月薪"):
-        assert_label_consistency(frame, 15000)
+@pytest.mark.parametrize(
+    "values",
+    [
+        [15000.0, None],
+        [15000.0, float("nan")],
+        [15000.0, 999.0],
+        [15000.0, 200001.0],
+    ],
+)
+def test_target_consistency_rejects_invalid_values(values: list[float | None]) -> None:
+    frame = pd.DataFrame({"monthly_salary_max": values})
+    with pytest.raises(LeakageError, match="目标口径") as excinfo:
+        assert_target_consistency(frame, "monthly_salary_max", min_cny=1000, max_cny=200000)
+    assert excinfo.value.rule == "目标口径"
+    assert excinfo.value.columns == ["monthly_salary_max"]
 
 
 def test_columns_present_reports_missing_names() -> None:

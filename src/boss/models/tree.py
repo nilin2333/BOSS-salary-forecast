@@ -1,4 +1,4 @@
-"""B：树模型（HistGradientBoosting，任务 M5 / X1）。
+"""B：树模型（HistGradientBoostingRegressor，任务 M5 / X1）。
 
 选 sklearn 自带 HistGradientBoosting 的理由：
 - 无需额外依赖（pyproject 已有 scikit-learn）；
@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.pipeline import Pipeline
 
 from .preprocess import build_preprocessor
@@ -25,7 +25,7 @@ def make_histgb(seed: int = 42, params: dict[str, Any] | None = None) -> Pipelin
             ("preprocess", build_preprocessor()),
             (
                 "model",
-                HistGradientBoostingClassifier(
+                HistGradientBoostingRegressor(
                     max_iter=int(params.get("max_iter", 300)),
                     learning_rate=float(params.get("learning_rate", 0.05)),
                     max_leaf_nodes=int(params.get("max_leaf_nodes", 31)),

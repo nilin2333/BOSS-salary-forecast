@@ -1,13 +1,14 @@
 # BOSS 直聘薪资预测
 
-从岗位描述（职位、城市、经验、学历、技能标签、公司规模等）判断**是否高薪岗位（月薪中位数 ≥ 15,000 元）**，
-并给出可解释的判断依据：为什么这条岗位被判成高薪、模型对单个特征的贡献是多少。
+从岗位描述（职位、城市、经验、学历、技能标签、公司规模等）预测**岗位薪资区间内的最高月薪（元/月）**，
+并给出可解释的判断依据：每个特征把预测值推高或拉低了多少元。
 
 - 数据来源：<https://github.com/poboll/bosszhipin_spider.git>
-- 样本单位：一条去重后的在招职位；目标：二元标签 `high_salary`（月薪中位数 ≥ 15,000 元）
-- 切分方式：按岗位实体去重后，按标签分层随机切分 70/15/15（数据无时间字段，理由见 `docs/adr/0001-split.md`）
+- 样本单位：一条去重后的在招职位；目标：连续值 `monthly_salary_max`（薪资区间最高值，元/月）
+- 切分方式：按岗位实体去重后，按目标 5 个分位桶分层随机切分 70/15/15（数据无时间字段，理由见 `docs/adr/0001-split.md`）
+- 任务类型：回归；**不输出高薪概率、不做档位分类**（口径变更见 `docs/adr/0003-salary-regression.md`、`docs/adr/0004-target-salary-max.md`）
 
-当前进度：`boss prepare` 已接通（清洗、切分、manifest）；`train / explain / predict / registry / serve`
+当前进度：`boss prepare`、`boss train`、`boss explain` 已接通；`predict / registry / serve`
 仍为占位，调用时明确抛 `NotImplementedError`。
 
 ## 环境要求
@@ -22,6 +23,17 @@ uv sync                      # 建 .venv 并安装依赖（含 dev 组）
 uv run boss --help           # 命令行入口
 uv run python scripts/ci.py  # 本地质量门：ruff → mypy → import-linter → pytest
 ```
+
+从原始数据到评估报告：
+
+```bash
+uv run boss prepare          # 清洗 + 切分 + manifest；产出 data/processed/*.parquet
+uv run boss train            # 训练 dummy/ridge/histgb；产出 reports/eval.json、eval.md、compare.md
+uv run boss explain --index 0  # 单条预测的基准值 + 各特征贡献（元/月）
+```
+
+预期：`prepare` 打印 R1–R10，train/val/test = 6401/1372/1372；`train` 的主指标 `mae`
+在 `reports/eval.json` 中，生产模型默认 `histgb`；`explain` 的加和校验 `diff` 小于容差。
 
 `uv sync` 会把本项目以可编辑模式装进 `.venv`，因此 `.venv\Scripts\boss.exe`
 （Linux/macOS 下是 `.venv/bin/boss`）可以直接用。
@@ -40,12 +52,12 @@ Remove-Item Env:UV_DEFAULT_INDEX
 ## 目录结构
 
 ```text
-configs/            base.yaml（阈值、种子、超参）、features.yaml（进模型列 / 禁用列 / 切片列）
+configs/            base.yaml（目标、切分、种子、超参）、features.yaml（进模型列 / 禁用列 / 切片列）
 src/boss/
   data/             取数、清洗、切分、manifest（A）
   features/         训练与推理共用的特征构造（A）
-  models/           候选模型（B）
-  evaluation/       指标、决策规则、评估报告、训练编排（B）
+  models/           回归模型与预处理器（B）
+  evaluation/       回归指标、点预测决策、评估报告、训练编排（B）
   explain/          SHAP 解释（B）
   bundle/           模型包读写（C）
   predict.py        推理入口（C）
@@ -71,4 +83,4 @@ reports/            评估与解释报告（提交进 Git，作为证据）
 
 - 所有阈值、种子、超参只写在 `configs/base.yaml`，代码里不出现魔法数字。
 - 训练与推理共用 `features.build.build_features`，服务端不重写特征工程。
-- 测试集只评估一次；决策阈值的选取只看验证集。
+- 目标是薪资区间最高值（回归），不输出概率；测试集只评估一次，模型选择只看验证集。

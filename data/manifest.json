@@ -26,11 +26,11 @@
         "rule_id": "R3"
       },
       {
-        "action": "解析失败删除",
-        "affected_rows": 0,
-        "description": "薪资文本解析为月薪中位数",
-        "detail": "剩余 9146 行",
-        "log_line": "[R4] 薪资文本解析为月薪中位数｜解析失败删除｜影响 0 行：剩余 9146 行",
+        "action": "解析失败或超出合法区间删除",
+        "affected_rows": 1,
+        "description": "薪资文本解析为月薪区间最高值",
+        "detail": "剩余 9145 行",
+        "log_line": "[R4] 薪资文本解析为月薪区间最高值｜解析失败或超出合法区间删除｜影响 1 行：剩余 9145 行",
         "rule_id": "R4"
       },
       {
@@ -51,47 +51,47 @@
       },
       {
         "action": "保留，派生时记 0 项",
-        "affected_rows": 2001,
+        "affected_rows": 2000,
         "description": "福利缺失",
-        "detail": "缺失率 21.88%",
-        "log_line": "[R7] 福利缺失｜保留，派生时记 0 项｜影响 2001 行：缺失率 21.88%",
+        "detail": "缺失率 21.87%",
+        "log_line": "[R7] 福利缺失｜保留，派生时记 0 项｜影响 2000 行：缺失率 21.87%",
         "rule_id": "R7"
       },
       {
-        "action": "新增列 high_salary",
-        "affected_rows": 9146,
-        "description": "构造标签 monthly_salary >= 15000",
-        "detail": "正例 2853 条，正例率 31.19%",
-        "log_line": "[R8] 构造标签 monthly_salary >= 15000｜新增列 high_salary｜影响 9146 行：正例 2853 条，正例率 31.19%",
+        "action": "新增/保留目标列",
+        "affected_rows": 9145,
+        "description": "保留 monthly_salary_max 作为回归目标（月薪区间最高值）",
+        "detail": "均值 16276 元/月，中位数 13000 元/月",
+        "log_line": "[R8] 保留 monthly_salary_max 作为回归目标（月薪区间最高值）｜新增/保留目标列｜影响 9145 行：均值 16276 元/月，中位数 13000 元/月",
         "rule_id": "R8"
       },
       {
         "action": "删除列",
-        "affected_rows": 9146,
+        "affected_rows": 9145,
         "description": "删除薪资原始列",
         "detail": "删除列=['薪酬', '薪水', '最低', '最高', '平均', '最低薪水', '最高薪水', '结转_1', '结转_2']",
-        "log_line": "[R9] 删除薪资原始列｜删除列｜影响 9146 行：删除列=['薪酬', '薪水', '最低', '最高', '平均', '最低薪水', '最高薪水', '结转_1', '结转_2']",
+        "log_line": "[R9] 删除薪资原始列｜删除列｜影响 9145 行：删除列=['薪酬', '薪水', '最低', '最高', '平均', '最低薪水', '最高薪水', '结转_1', '结转_2']",
         "rule_id": "R9"
       },
       {
         "action": "通过",
-        "affected_rows": 9146,
+        "affected_rows": 9145,
         "description": "防泄漏与字段契约断言",
-        "detail": "禁用列/实体不跨切分/标签口径/输入字段/模型列五条断言",
-        "log_line": "[R10] 防泄漏与字段契约断言｜通过｜影响 9146 行：禁用列/实体不跨切分/标签口径/输入字段/模型列五条断言",
+        "detail": "禁用列/实体不跨切分/目标口径/输入字段/模型列五条断言",
+        "log_line": "[R10] 防泄漏与字段契约断言｜通过｜影响 9145 行：禁用列/实体不跨切分/目标口径/输入字段/模型列五条断言",
         "rule_id": "R10"
       }
     ],
     "total_input_rows": 15897
   },
-  "config_fingerprint": "7a5f33196755655f4f5f38876fe3b49cd0568c4758aa7570b6d51f2588313ae5",
-  "dataset": "boss-high-salary",
+  "config_fingerprint": "2b9ea9b18b53acfcf127cb93459c9c9e2777d3774c021e544e8d3cdef3c6ec6f",
+  "dataset": "boss-monthly-salary",
   "entity_keys": [
     "公司名称",
     "职位",
     "地区"
   ],
-  "features_fingerprint": "3666e8dce9783d45617f1cd1068ca525434b268e23dae28ea08e75308c456f93",
+  "features_fingerprint": "b65eb12f0bf744efd95fa41dc8ac1e7019dca4bed5a3ec2d88982c49fccf62e1",
   "input_fields": [
     "职位",
     "地区",
@@ -104,11 +104,14 @@
   ],
   "label": {
     "annual_months": 12,
+    "bound": "max",
     "hours_per_day": 8.0,
     "include_bonus": false,
-    "name": "high_salary",
-    "parse": "range_midpoint",
-    "threshold_cny": 15000.0,
+    "name": "monthly_salary_max",
+    "transform": "range_max",
+    "unit": "cny_per_month",
+    "valid_max_cny": 200000.0,
+    "valid_min_cny": 1000.0,
     "workdays_per_month": 21.75
   },
   "model_features": [
@@ -157,13 +160,11 @@
         "区",
         "域",
         "source_sheet",
-        "monthly_salary",
-        "high_salary"
+        "monthly_salary_max"
       ],
-      "content_sha256": "211ba99e1fcf85ce61e9888fe9fd55c65dd3f981e510aedadae4e734c90d8101",
+      "content_sha256": "29ccba29e100d6079f29d3f90c8ea99080cdea059eb14ddfb5a7dd7d4a0fe8e9",
       "dtypes": {
-        "high_salary": "int8",
-        "monthly_salary": "float64",
+        "monthly_salary_max": "float64",
         "source_sheet": "string",
         "公司名称": "string",
         "公司类型": "string",
@@ -177,12 +178,12 @@
         "福利": "string",
         "职位": "string"
       },
-      "label_counts": {
-        "0": 944,
-        "1": 428
-      },
-      "positive_rate": 0.311953,
-      "rows": 1372
+      "rows": 1372,
+      "target_max": 80000.0,
+      "target_mean": 16444.287536,
+      "target_median": 13000.0,
+      "target_min": 2000.0,
+      "target_std": 10426.253368
     },
     "train": {
       "columns": [
@@ -198,13 +199,11 @@
         "区",
         "域",
         "source_sheet",
-        "monthly_salary",
-        "high_salary"
+        "monthly_salary_max"
       ],
-      "content_sha256": "086bd48a93c93f9e811b1be92689de24d93a3ff22967d9c38c2044e5b7656537",
+      "content_sha256": "f9e98b3d375be7879cee330d11cf55efc71edd34779a26512417c918d12f4b72",
       "dtypes": {
-        "high_salary": "int8",
-        "monthly_salary": "float64",
+        "monthly_salary_max": "float64",
         "source_sheet": "string",
         "公司名称": "string",
         "公司类型": "string",
@@ -218,12 +217,12 @@
         "福利": "string",
         "职位": "string"
       },
-      "label_counts": {
-        "0": 4405,
-        "1": 1997
-      },
-      "positive_rate": 0.311934,
-      "rows": 6402
+      "rows": 6401,
+      "target_max": 80000.0,
+      "target_mean": 16225.842837,
+      "target_median": 13000.0,
+      "target_min": 1305.0,
+      "target_std": 10079.629443
     },
     "val": {
       "columns": [
@@ -239,13 +238,11 @@
         "区",
         "域",
         "source_sheet",
-        "monthly_salary",
-        "high_salary"
+        "monthly_salary_max"
       ],
-      "content_sha256": "811caf8b6b5920263c2ece23cfc615483ef3f34205cee68b455595f9ba34b91c",
+      "content_sha256": "3d250efea8035469203df77ccd982e12879453fa4ea50202b8abaecdd927faef",
       "dtypes": {
-        "high_salary": "int8",
-        "monthly_salary": "float64",
+        "monthly_salary_max": "float64",
         "source_sheet": "string",
         "公司名称": "string",
         "公司类型": "string",
@@ -259,12 +256,12 @@
         "福利": "string",
         "职位": "string"
       },
-      "label_counts": {
-        "0": 944,
-        "1": 428
-      },
-      "positive_rate": 0.311953,
-      "rows": 1372
+      "rows": 1372,
+      "target_max": 90000.0,
+      "target_mean": 16344.564504,
+      "target_median": 13000.0,
+      "target_min": 2000.0,
+      "target_std": 10118.534073
     }
   }
 }
