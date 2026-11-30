@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import argparse
+import json
+import sys
 from collections.abc import Sequence
 from typing import Any
 
@@ -66,7 +68,20 @@ def build_parser() -> argparse.ArgumentParser:
     parsers["explain"].add_argument(
         "--bundle",
         default=None,
-        help="模型包目录（C 实现后可用）；默认用训练集现训生产模型",
+        help="模型包目录（models/bundle-<production>）；不给则用训练集现训生产模型",
+    )
+
+    # ---- C：predict ----
+    parsers["predict"].add_argument(
+        "--input",
+        required=True,
+        help="待预测的 CSV（列名 = features.yaml 的 input_fields，中文列名）",
+    )
+    parsers["predict"].add_argument(
+        "--bundle", default=None, help="模型包目录；默认 models/bundle-<production>"
+    )
+    parsers["predict"].add_argument(
+        "--explain", action="store_true", help="同时输出逐特征贡献（SHAP，逐行较慢）"
     )
     return parser
 
@@ -75,9 +90,9 @@ def _load_or_train_production(cfg: AppConfig, bundle_path: str | None) -> Any:
     """优先加载模型包；否则用训练集现训生产模型（保证 explain 可独立演示）。"""
 
     if bundle_path:
-        from boss.bundle.load import load_bundle  # type: ignore[attr-defined]
+        from boss.bundle import load_bundle
 
-        return load_bundle(bundle_path)
+        return load_bundle(bundle_path).model
     import pandas as pd
 
     from boss.config import resolve_path
@@ -171,6 +186,39 @@ def _run_explain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_predict(args: argparse.Namespace) -> int:
+    """C：加载模型包 → 逐条校验 → 预测（可选解释），结果以 JSON 打到 stdout。"""
+
+    import pandas as pd
+
+    from boss.bundle import BundleError, load_bundle
+    from boss.config import load_config, resolve_path
+    from boss.predict import PredictError, predict_many
+
+    cfg = load_config()
+    bundle_dir = args.bundle or str(
+        resolve_path(cfg.paths.models_dir) / f"bundle-{cfg.models.production}"
+    )
+    try:
+        bundle = load_bundle(bundle_dir)
+    except BundleError as exc:
+        print(f"[predict] 模型包不可用：{exc}", file=sys.stderr)
+        return 2
+
+    # 全列按字符串读入、不把空串当 NaN：缺值与类型问题交给 predict 逐字段报错，
+    # 而不是被 pandas 悄悄转成 NaN 再用 0 补上。
+    frame = pd.read_csv(args.input, dtype=str, keep_default_na=False)
+    try:
+        results = predict_many(bundle, frame.to_dict(orient="records"), explain=bool(args.explain))
+    except PredictError as exc:
+        field = f"（字段 {exc.field}）" if exc.field else ""
+        print(f"[predict] {exc.code}{field}: {exc.message}", file=sys.stderr)
+        return 2
+
+    print(json.dumps(results, ensure_ascii=False, indent=2))
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """解析参数并分发；未实现的分支统一抛 NotImplementedError。"""
 
@@ -197,7 +245,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "explain":
         return _run_explain(args)
 
-    msg = f"子命令 {args.command!r} 尚未实现；当前已接通 prepare / train / explain"
+    if args.command == "predict":
+        return _run_predict(args)
+
+    msg = f"子命令 {args.command!r} 尚未实现；当前已接通 prepare / train / explain / predict"
     raise NotImplementedError(msg)
 
 

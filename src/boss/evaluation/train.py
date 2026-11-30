@@ -233,18 +233,20 @@ def _target_stats(target: np.ndarray) -> dict[str, Any]:
 
 
 def _save_bundle_best_effort(
-    cfg: AppConfig, pipe: Any, report: dict[str, Any], config_fp: str, data_fp: str
+    cfg: AppConfig,
+    pipe: Any,
+    report: dict[str, Any],
+    config_fp: str,
+    data_fp: str,
+    background: pd.DataFrame | None = None,
 ) -> None:
-    """train 末尾调 bundle.save（C 负责）。C 未实现时明确提示，不静默崩。"""
+    """train 末尾调 bundle.save（C 负责）：模型 + 训练快照 + SHAP 背景数据一起打包。
 
-    try:
-        from boss.bundle.save import save_bundle  # type: ignore[attr-defined]
-    except (ImportError, AttributeError):
-        print(
-            "[bundle] boss.bundle.save 尚未实现（C 负责），已跳过打包；"
-            "评估报告已生成。实现后无需改动 B。"
-        )
-        return
+    ``background`` 传训练集采样（``sample_background``），推理侧解释才不会去现采或碰测试集。
+    """
+
+    from boss.bundle.save import save_bundle
+
     out_dir = resolve_path(cfg.paths.models_dir) / f"bundle-{cfg.models.production}"
     metadata = {
         "model_name": cfg.models.production,
@@ -256,7 +258,7 @@ def _save_bundle_best_effort(
         "config_fingerprint": config_fp,
         "data_fingerprint": data_fp,
     }
-    save_bundle(pipe, metadata, str(out_dir))
+    save_bundle(pipe, metadata, str(out_dir), background=background)
     print(f"[bundle] 已保存生产模型包到 {out_dir}")
 
 
@@ -300,5 +302,14 @@ def run_train(
     paths = write_reports(report, reports_dir)
     print(f"[train] 评估报告已生成：{paths['eval_json']}")
 
-    _save_bundle_best_effort(cfg, production_pipe, report, config_fp, data_fp)
+    _save_bundle_best_effort(
+        cfg,
+        production_pipe,
+        report,
+        config_fp,
+        data_fp,
+        background=sample_background(
+            x_train, cfg.explain.background_samples, cfg.explain.background_seed
+        ),
+    )
     return report

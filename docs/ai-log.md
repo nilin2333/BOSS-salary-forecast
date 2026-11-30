@@ -140,3 +140,168 @@
    - 错在哪：`models/__init__.py` 里写死了 `from . import dummy, linear, tree`。新建 `src/boss/models/extra_probe.py` 后，`available_models()` 仍只有三个，`build_model("probe_rf")` 直接抛 `KeyError: 未知模型 'probe_rf'`。这与 B13「加模型只加一个文件」的验收口径直接矛盾——实际还得改 `__init__.py`。
    - 怎么发现：不是读代码发现的，而是真的新建了一个随机森林插件文件去调用，命令输出里注册列表没变、随后抛错，才暴露出来。之前只看了 `@register` 装饰器存在就判「已实现」。
    - 怎么防止再犯：`__init__.py` 改为用 `pkgutil.iter_modules` 扫描同目录所有非下划线 `.py` 自动导入（幂等，`_LOADED` 防重），注册表因此真正支持「一个文件一个模型」；新增 `tests/unit/test_registry.py`，其中 `test_new_file_is_auto_registered` 在临时目录造一个插件文件并断言它被自动登记，把这条验收固定成回归测试。修完实测 `available_models()` 变为 `['dummy','histgb','logistic','probe_rf']`，删除文件后 `__init__.py` 无需改动。
+
+## C｜工程、模型包与质量（M2 + M7 + M8 + M11）
+
+### 提示词 1（先查清现状，再动手）
+
+> 实际提示词：`读取分工和任务两个文档，严格按照文档要求。检查分工中day1的c是否完成`
+
+- **目标**：确认 Day1 的 C 交到底有没有完成，标准以 `分工.md` 的验收口径为准，不以「文件存在」为准。
+- **只做**：读 `任务.md` / `分工.md`，按验收命令逐条跑；**不做**：不顺手改代码、不替别人补模块、不在结论里含糊。
+- **完成标准**：每条都给「文件 / 命令 / 输出」三级证据；缺什么明说是缺，不写「基本完成」。
+- **AI 交回后先核对**：它先报「沙箱拒绝执行」，没有据此下结论，而是修完权限再跑——这一步必须自己确认，
+  否则会把环境问题当成「CI 全绿」。随后 `scripts/ci.py` 实际在第二步（ruff format）变红，
+  和 README 里「应该全绿」相反，说明只读文档是会误判的。
+
+### 提示词 2（bundle 最小版，按契约实现，当天能交给 D）
+
+> 实际提示词：`需要`（承接「帮我看下第二天 day2 C：bundle 最小版（save/load + metadata）→ 当天交给 D 是否完成」）
+
+- **目标**：Day2 的 `bundle.save/load + metadata`，产物是「模型 + `metadata.json`」两件套，D 能直接加载。
+- **只做**：`src/boss/bundle/` 三个模块 + `docs/specs/bundle.md` 规格卡 + `tests/unit/test_bundle_roundtrip.py`；
+  保证 B 的 `train` 调用点一行不改（`_save_bundle_best_effort` 已预留 8 个键）。
+- **不做**：不写 `predict`（C4/Day3）、不碰 `registry`/`service`（D 的）、不自创 tag 体系。
+- **完成标准**：`uv run pytest tests/unit/test_bundle_roundtrip.py -q` 全绿、`scripts/ci.py` 全绿，
+  且「改坏一处就变红」——缺文件、改列、改依赖、改模型字节各有测试。
+- **AI 交回后先核对**：看它有没有把 `metadata.json` 的字段和 `docs/specs/serve.md` 第 40–51 行的
+  「必需字段」对齐；看 `load_bundle` 的核对顺序是不是「先口径后指纹」；看它有没有偷偷改 B 的文件
+  （实际只删了 `train.py` 一行已失效的 `type: ignore`）。
+
+### AI 写错了、我发现了
+
+1. **校验顺序排反：改一列 features 看不到「缺失列」**
+   - 错在哪：初版把「内容指纹核对」放在「特征清单核对」之前。D 的验收动作是手删 `metadata.json` 里的一列，
+     于是只会得到「指纹不符」，差异表永远不出现——而 `serve.md` 明确要求「打印缺失列，退出码 2」。
+   - 怎么发现：`test_feature_list_mismatch_lists_missing_columns` 变红，报错文本是 pydantic 字段错误而不是列名。
+   - 怎么防止再犯：核对顺序写进 `docs/specs/bundle.md` 第 5 节（文件 → 解析 → 特征清单 → 依赖 → 指纹 → 反序列化），
+     测试里同时断言异常信息含缺失列名。
+
+2. **`feature_readable` 的键集合被写成「必须等于 features」**
+   - 错在哪：删一列 `features` 后，可读名里多出一个键，元数据校验先报「有多余的列」，
+     同样把真正的差异（缺少哪一列）盖住。
+   - 怎么发现：同一条测试第二次变红，错误信息里出现 `feature_readable 有多余的列`。
+   - 怎么防止再犯：改成「必须覆盖 features 的每一列，多余的键容忍」，并在规格卡里写明为什么。
+
+3. **给 `metadata.json` 加时间戳**
+   - 错在哪：初版想在元数据里写 `created_at`，于是同一份模型两次保存字节不同，`bundle_id` 也不再可比，
+     违反「同一输入同一产物」的口径。
+   - 怎么发现：设计指纹时追问「两次 `boss train` 打出来的包能不能逐字节比对」，发现时间戳是唯一变量。
+   - 怎么防止再犯：包里不放时间戳，`bundle_id` 只覆盖「模型字节 + 元数据内容」；
+     `save_bundle` 先写模型、最后写元数据，用后者当「包已完整」的标记。
+
+### 提示词 3（C4：predict 的输入校验与解释）
+
+> 实际提示词：`好的`（承接上一轮末尾「我可以接着把 C4 的 predict + test_predict_validation.py 做掉」）
+
+- **目标**：M7 的推理入口真正可用——拿一条原始岗位数据能出「预测 + 决策 + 逐特征贡献」，
+  用错了会被明确拦住。
+- **只做**：`src/boss/predict.py`、`src/boss/features/contract.py`（推理侧只读特征契约）、
+  `boss predict` 子命令、`tests/unit/test_predict_validation.py`；让包内的背景数据随
+  `save_bundle(..., background=...)` 一起交付。
+- **不做**：不写 registry/serve（D 的）、不引入 `service.max_batch_size`（D 的 413 归 D）、
+  不改 A 的 `data/schema.py`。
+- **完成标准**：`uv run pytest tests/unit/test_predict_validation.py -q` 15 passed；
+  缺列/类型错/越界/禁用列/空批量各自抛 `PredictError` 且带 `field`；
+  `expected_value + Σ贡献 == prediction`（容差取 `base.yaml`）；`scripts/ci.py` 全绿。
+- **AI 交回后先核对**：先看它有没有为了读 `features.yaml` 去 import `data`（那是红线），
+  再看 `explain=True` 时背景数据从哪来（不能是推理时现采），最后看 import-linter 三条契约是否仍 KEPT。
+
+### AI 写错了、我发现了（C4）
+
+4. **推理侧为了读 `features.yaml` 差点 import `data`**
+   - 错在哪：初版直接调 A 的 `data/schema.load_features_config`。这会让 `predict` 依赖训练期代码，
+     正好撞上「服务绕过模型包直接 import 训练代码」这条红线，也违反分层契约。
+   - 怎么发现：写 import 时对照 `pyproject.toml` 的 forbidden 契约，发现 `boss.predict` 在
+     `source_modules` 里、`boss.data` 在 `forbidden_modules` 里；跑 `lint-imports` 立刻变红。
+   - 怎么防止再犯：新增 `features/contract.py` 做「只读契约」（input_fields / banned_features /
+     model_features），predict 与服务都能用；再加
+     `test_input_contract_matches_training_schema` 把「契约加载器」与 A 的加载器、B 的
+     `FEATURE_ORDER` 三方对齐，谁改结构谁变红。
+
+5. **`explain=True` 却没有背景数据**
+   - 错在哪：初版默认 `explain=True`，但包里没有背景数据。B 的 `explain_one` 明确要求
+     background 不能为空，于是解释要么去现采训练集（推理时根本拿不到），要么直接崩。
+   - 怎么发现：`test_predict_one_returns_prediction_decision_and_explanation` 变红，
+     报的是 `explain_one 需要 background`。
+   - 怎么防止再犯：背景数据随包走——`save_bundle(..., background=...)` 写
+     `background.parquet` 并计入 `bundle_id`；`train` 末尾用 `sample_background` 采样后传进去；
+     包里没有背景时抛 `explain_unavailable`，而不是给一个没有基准值的「解释」。
+
+6. **import-linter 误伤：间接依赖被判违反分层**
+   - 错在哪：`predict` 接上 `explain` 后，`explain → models.preprocess` 这条间接依赖
+     让「服务与推理不得依赖训练期代码」变红，CI 直接停在第四道门。
+   - 怎么发现：`lint-imports` 输出里直接给了链路 `boss.predict → boss.explain → … → boss.models`。
+   - 怎么防止再犯：判定「解释读 `FEATURE_ORDER` / `original_feature_slices` 是只读常量与预处理器结构，
+     不含训练逻辑」，把该契约改成只禁直接 import（`allow_indirect_imports = true`），
+     并在 `pyproject.toml` 里写明理由，而不是悄悄放宽。
+
+### 提示词 4（Day4：e2e 冒烟 + 门槛进配置 + 守门测试）
+
+> 实际提示词：`继续做`（承接「Day4 的 C：e2e 冒烟 + 门槛进配置」）
+
+- **目标**：把「合格不合格由一条命令说了算」做实——门槛只写一处、改坏了真会红、端到端能跑通。
+- **只做**：`tests/e2e/test_pipeline.py`（合成数据跑 prepare→train→predict）、
+  `configs/base.yaml` 的 `quality` 段 + `src/boss/config.py` 校验、`scripts/ci.py` 从配置读门槛、
+  `tests/architecture/test_guards.py`（5 条守门）、两次破坏实验。
+- **不做**：不动 A 的清洗逻辑、不碰 D 的 registry/service；变异测试留到下一步。
+- **完成标准**：`uv run python scripts/ci.py` 最后一行带出门槛值；把 `coverage_min` 调低 →
+  守门测试红；加一个没用的 import → 第 1 道门红；两次实验都要把文件还原干净。
+- **AI 交回后先核对**：它有没有把门槛在 `pyproject.toml` 里再抄一份（`fail_under` 必须删掉）、
+  ci 有没有真的把 `--cov-fail-under` 传给 pytest、破坏实验有没有留残余 diff。
+
+### AI 写错了、我发现了（Day4）
+
+7. **`importlib` 动态加载 `ci.py` 时 dataclass 直接崩**
+   - 错在哪：守门测试用 `spec_from_file_location` 加载 `scripts/ci.py` 数步骤，没把模块塞进
+     `sys.modules`；`from __future__ import annotations` 让 dataclass 的注解变成字符串，
+     `dataclasses` 回头找不到模块就报错。
+   - 怎么发现：`test_ci_step_count_matches_config` 变红，traceback 停在 `dataclasses._process_class`。
+   - 怎么防止再犯：加载前 `sys.modules[spec.name] = module`（顺手把这条写进注释，下次别人不用再踩）。
+
+8. **抓到的中文输出把质量门自己搞崩**
+   - 错在哪：`ci.py` 用 `capture_output` 抓 `lint-imports` 的输出，契约名是中文；子进程按 GBK 输出、
+     父进程按 UTF-8 解码得到替换字符，再打印到 GBK 控制台就 `UnicodeEncodeError`——门没变红，脚本先崩。
+   - 怎么发现：改造后第一次跑 `scripts/ci.py` 直接 traceback，而不是通过/失败。
+   - 怎么防止再犯：给子进程加 `PYTHONIOENCODING=utf-8`，并把 `sys.stdout/stderr` 的编码错误策略设成
+     `replace`（宁可显示成问号，也不让门因为编码问题崩掉）。
+
+9. **守门测试把自己扫成了违规**
+   - 错在哪：`test_no_sys_path_hacks` 里直接写了 `sys.path.insert(` 这个字面量，扫描 `src/tests/scripts`
+     时命中自己。
+   - 怎么发现：第一次跑守门测试就红，offenders 里只有 `tests/architecture/test_guards.py`。
+   - 怎么防止再犯：关键词用字符串拼接生成（`"sys.path." + "insert("`），扫描范围收敛到 `src/tests/scripts`
+     三个目录。
+
+### 提示词 5（C10 变异测试）
+
+> 实际提示词：`继续做`（承接「Day5 的 C：变异测试」）
+
+- **目标**：证明测试真的抓得住错误——不是看覆盖率，而是看「改坏一处，测试会不会红」。
+- **只做**：`scripts/mutate.py`（两个步骤、18 个变异体、只跑本步单测、跑完必还原）、
+  `reports/mutation/` 报告、`docs/mutation-review.md`（存活变异体的理由）。
+- **不做**：不追求变异体数量堆到几十个；不动 `clean.py` / `decision.py` 的业务逻辑
+  （补测试，不改被测代码）。
+- **完成标准**：`uv run python scripts/mutate.py` 退出码 0；存活的变异体每个都有「补测试」或
+  「写明等价」两种处理之一；跑完 `git status` 干净（源码被还原）。
+- **AI 交回后先核对**：跑了两次才达标——第一次 4 个存活，说明「测试存在 ≠ 测试有效」；
+  第二次仍留 1 个，才发现是等价变异（R9 的 drop 被后面的列选择覆盖了）。
+
+### AI 写错了、我发现了（C10）
+
+10. **补的测试没杀死变异体，因为用例选错了**
+    - 错在哪：为了杀「不剥离 ·13薪」这个变异体，加了一条 `8-10K·16薪 → 10000`。看起来合理，
+      但解析器只取前两个数字，`16薪` 里的 16 根本不在取值范围内，剥离与否结果相同——
+      测试照常通过，变异体照样活着。
+    - 怎么发现：第二次跑变异测试，`clean-split-13` 仍然 survived；把用例和 `parse_monthly_salary_max`
+      的 `pairs[:2]` 逐行对了一遍才明白。
+    - 怎么防止再犯：换成 `1.5万·13薪 → 15000`（不剥离时 13 会被「万」放大成 130000 顶掉真正的月薪），
+      并在 `docs/mutation-review.md` 里写清「这条测试为什么能抓到变异」，而不是只写「补了一条测试」。
+
+11. **等价变异差点被当成「漏测」去硬补**
+    - 错在哪：`clean-keep-salary-columns` 一直存活，第一反应是「再写一条断言」。但读代码发现 R9 之后
+      紧接着 `keep_cols = [KEPT_COLUMNS ...] + [target_col]` 已经排除了薪资列，这个 drop 不影响输出。
+    - 怎么发现：对照 `test_clean_jobs_rules_and_label` 里已有的「输出不含薪酬/最高/平均」断言，
+      确认这一层是防御性重复，不是行为。
+    - 怎么防止再犯：写进 `docs/mutation-review.md` 的「等价变异」一节，说明为什么保留这层、
+      什么情况下它会变成真变异；`SURVIVOR_NOTES` 里也写明理由，脚本据此把退出码判为 0。

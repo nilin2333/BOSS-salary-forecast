@@ -31,9 +31,10 @@
 
 ```python
 from boss.bundle.load import load_bundle
-loaded = load_bundle(path)          # 校验失败抛 C 定义的 BundleError
-loaded.model                        # 已拟合的 sklearn Pipeline（preprocess + model）
-loaded.metadata                     # 下列字段必须齐全
+
+loaded = load_bundle(path)  # 校验失败抛 C 定义的 BundleError
+loaded.model  # 已拟合的 sklearn Pipeline（preprocess + model）
+loaded.metadata  # 下列字段必须齐全
 ```
 
 `loaded.metadata` 必需字段（缺任一字段 → 启动失败并指出字段名）：

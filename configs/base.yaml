@@ -88,3 +88,15 @@ explain:
   background_seed: *SEED
   # expected_value + Σ贡献 与原始预测值（元/月）的容差
   additivity_tolerance: 1.0e-6
+
+# 质量门（C 执行，任务 M8 / C8）：门槛只允许写在这一段，
+# scripts/ci.py 从这里读并传给命令；tests/architecture/test_guards.py 守住这些值不被悄悄调低。
+quality:
+  # pytest --cov-fail-under：低于它就变红（历史基线 60，随测试补全上调）
+  coverage_min: 60
+  # import-linter 至少要保留的契约条数（删契约 = 放宽检查）
+  import_contracts_min: 3
+  # 质量门的道数：ruff check / ruff format / mypy / import-linter / pytest
+  ci_steps: 5
+  # mypy 必须 strict，不允许改成宽松模式
+  mypy_strict: true
