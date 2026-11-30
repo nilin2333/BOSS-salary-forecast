@@ -1,0 +1,6 @@
+{
+  "status": 422,
+  "code": "validation_error",
+  "message": "字段「地区」不能为空；请选择城市",
+  "field": "地区"
+}

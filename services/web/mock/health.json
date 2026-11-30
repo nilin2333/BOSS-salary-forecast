@@ -1,0 +1,19 @@
+{
+  "status": "ok",
+  "champion": "histgb/mock-v0",
+  "model": {
+    "name": "histgb",
+    "version": "mock-v0",
+    "source": "mock",
+    "config_fingerprint": "mock-config-fingerprint",
+    "data_fingerprint": "mock-data-fingerprint",
+    "contribution_unit": "cny_per_month",
+    "dependencies": {
+      "python": "3.12",
+      "scikit-learn": "mock",
+      "pandas": "mock",
+      "numpy": "mock",
+      "shap": "mock"
+    }
+  }
+}

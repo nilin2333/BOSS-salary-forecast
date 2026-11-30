@@ -1,0 +1,31 @@
+{
+  "model": {
+    "name": "histgb",
+    "version": "mock-v0",
+    "config_fingerprint": "mock-config-fingerprint"
+  },
+  "prediction": {
+    "target": "monthly_salary_max",
+    "value": 23456.78,
+    "unit": "cny_per_month"
+  },
+  "decision": {"rule": "point_estimate", "unit": "cny_per_month"},
+  "explanation": {
+    "expected_value": 16225.84,
+    "unit": "cny_per_month",
+    "contributions": [
+      {"feature": "title_len", "readable": "职位名称长度", "value": 320.5},
+      {"feature": "is_senior", "readable": "是否高级/资深岗", "value": 850.0},
+      {"feature": "is_architect", "readable": "是否架构岗", "value": 420.0},
+      {"feature": "is_intern", "readable": "是否实习岗", "value": 0.0},
+      {"feature": "is_urgent", "readable": "是否急招", "value": 120.0},
+      {"feature": "city", "readable": "城市", "value": 1832.5},
+      {"feature": "company_type", "readable": "公司类型", "value": 480.0},
+      {"feature": "company_size", "readable": "公司规模", "value": 610.0},
+      {"feature": "experience", "readable": "工作经验", "value": 1643.44},
+      {"feature": "education", "readable": "学历要求", "value": 540.0},
+      {"feature": "skill_count", "readable": "技能标签数量", "value": 219.5},
+      {"feature": "benefit_count", "readable": "福利项数量", "value": 195.0}
+    ]
+  }
+}
