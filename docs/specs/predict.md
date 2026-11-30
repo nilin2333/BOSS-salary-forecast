@@ -1,6 +1,7 @@
 # 规格卡：推理入口 `predict`（C｜M7 / C4）
 
-> 状态：**规格先定，实现排在 Day3**。`src/boss/predict.py` 目前是空文件，本卡是它的契约。
+> 状态：**已实现**（`src/boss/predict.py` + `tests/unit/test_predict_validation.py`）。
+> `boss predict --input <csv>` 已接进 CLI；`explain=True` 需要模型包里有背景数据。
 > 消费者：D 的服务（`docs/specs/serve.md`「C 提供的推理函数契约」）。
 > 上游依赖：A 的 `features.build.build_features`、B 的 `explain.one`、C 的 `bundle.load_bundle`。
 
@@ -27,6 +28,9 @@ predict_many(bundle: Bundle, records: Sequence[Mapping[str, Any]], *,
 - `explain=False` 时不跑 SHAP，返回里 `explanation` 为 `None`（批量走这条，避免 N 条解释拖慢接口）。
 
 ## 3. 输入校验（顺序固定，错误信息必须可用）
+
+校验规则来自 `features.yaml`，读取走 `boss.features.contract.load_features_contract()`
+（推理侧只读契约：predict 与 D 的服务都不许 import `data`）。
 
 | # | 情况 | 报错信息要求 |
 |---|---|---|
@@ -66,7 +70,9 @@ predict_many(bundle: Bundle, records: Sequence[Mapping[str, Any]], *,
 
 - `contributions` 顺序 = `metadata.features` 顺序，长度必须等于模型列数；
 - 单位固定取 `metadata.contribution_unit`（当前 `cny_per_month`），不把对数几率当概率加减；
-- 解释由 `explain.one` 产出（B 的实现），`predict` 只做「拼装 + 校验 + 复用特征」，不自己算 SHAP。
+- 解释由 `explain.one` 产出（B 的实现），`predict` 只做「拼装 + 校验 + 复用特征」，不自己算 SHAP；
+- 背景数据取自模型包里的 `background.parquet`（训练集采样）；包内没有背景数据时
+  `explain=True` 抛 `PredictError(code="explain_unavailable")`，`explain=False` 仍可预测。
 
 ## 5. 分层
 
@@ -80,16 +86,18 @@ predict → bundle, features, explain, config
 ## 6. 验收
 
 ```powershell
-uv run pytest tests/unit/test_predict_validation.py -q   # Day3 补齐
-# 期望：缺列 → PredictError 指明列名；类型错、越界、禁用列、空批量各自报错；
-#       explain=True 时 expected_value + Σ贡献 == prediction（容差见 base.yaml 的 explain.additivity_tolerance）
+uv run pytest tests/unit/test_predict_validation.py -q
+# 期望：全绿；缺列 → PredictError 指明列名；类型错、越界、禁用列、空批量各自报错；
+#       explain=True 时 expected_value + Σ贡献 == prediction（容差取 base.yaml 的 explain.additivity_tolerance）
 ```
 
 手工：
 
 ```powershell
-uv run boss predict --input samples.csv        # Day3 接 CLI 子命令
-# 删掉 samples.csv 的一列再跑：报错里出现该列中文名，退出码非 0
+uv run boss predict --input samples.csv        # 每行一条预测，JSON 打到 stdout
+uv run boss predict --input samples.csv --explain   # 同时给逐特征贡献（较慢）
+# 删掉 samples.csv 的一列再跑：stderr 出现「missing_field（字段 地区）」这类信息，退出码 2
+# samples.csv 的列名 = features.yaml 的 input_fields（8 个中文列名），没有现成文件时从 data/raw 导出
 ```
 
 ## 7. 不做什么

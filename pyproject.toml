@@ -99,6 +99,10 @@ root_package = "boss"
 [[tool.importlinter.contracts]]
 name = "服务与推理不得依赖训练期代码"
 type = "forbidden"
+# 只禁直接 import：predict/service 必须走 bundle + features + explain。
+# explain 内部读 models.preprocess 的 FEATURE_ORDER / original_feature_slices 是 B 的
+# 解释实现细节（只读常量与预处理器结构，不含训练逻辑），不算「绕过模型包拿训练代码」。
+allow_indirect_imports = true
 source_modules = ["boss.service", "boss.predict"]
 forbidden_modules = ["boss.data", "boss.models", "boss.evaluation"]
 

@@ -276,3 +276,30 @@ def test_train_helper_saves_loadable_bundle(tmp_path: Path) -> None:
     bundle = load_bundle(tmp_path / f"bundle-{cfg.models.production}")
     assert bundle.name == cfg.models.production
     assert bundle.metadata.model_kind == "线性"
+
+
+def test_background_is_saved_and_loaded(tmp_path: Path) -> None:
+    """背景数据随包走：解释时不用现采训练集，包内那份就是解释的基准。"""
+
+    df, y = _make()
+    pipe = build_model("ridge", seed=42, params={"alpha": 1.0}).fit(df, y)
+    bundle_dir = save_bundle(pipe, _metadata(), tmp_path / "bundle-bg", background=df.head(10))
+
+    bundle = load_bundle(bundle_dir)
+
+    assert bundle.metadata.background is not None
+    assert bundle.metadata.background.rows == 10
+    assert bundle.background is not None
+    assert list(bundle.background.columns) == list(FEATURE_ORDER)
+    assert len(bundle.background) == 10
+
+
+def test_tampered_background_is_rejected(tmp_path: Path) -> None:
+    df, y = _make()
+    pipe = build_model("ridge", seed=42, params={"alpha": 1.0}).fit(df, y)
+    bundle_dir = save_bundle(pipe, _metadata(), tmp_path / "bundle-bg", background=df.head(10))
+    background_path = bundle_dir / "background.parquet"
+    background_path.write_bytes(background_path.read_bytes() + b"tampered")
+
+    with pytest.raises(BundleError):
+        load_bundle(bundle_dir)

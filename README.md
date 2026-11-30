@@ -8,9 +8,9 @@
 - 切分方式：按岗位实体去重后，按目标 5 个分位桶分层随机切分 70/15/15（数据无时间字段，理由见 `docs/adr/0001-split.md`）
 - 任务类型：回归；**不输出高薪概率、不做档位分类**（口径变更见 `docs/adr/0003-salary-regression.md`、`docs/adr/0004-target-salary-max.md`）
 
-当前进度：`boss prepare`、`boss train`、`boss explain` 已接通，`train` 末尾会写出模型包
-`models/bundle-<production>/`（`model.joblib` + `metadata.json`，加载时核对特征清单/依赖/指纹）；
-`predict / registry / serve` 仍为占位，调用时明确抛 `NotImplementedError`。
+当前进度：`prepare`、`train`、`explain`、`predict` 已接通；`train` 末尾写出模型包
+`models/bundle-<production>/`（`model.joblib` + `metadata.json` + `background.parquet`，
+加载时核对特征清单/依赖/指纹）；`registry / serve` 仍为占位，调用时明确抛 `NotImplementedError`。
 
 ## 环境要求
 
@@ -29,13 +29,18 @@ uv run python scripts/ci.py  # 本地质量门：ruff → mypy → import-linter
 
 ```bash
 uv run boss prepare          # 清洗 + 切分 + manifest；产出 data/processed/*.parquet
-uv run boss train            # 训练 dummy/ridge/histgb；产出 reports/eval.json、eval.md、compare.md
+uv run boss train            # 训练 dummy/ridge/histgb；产出 reports/eval.json、eval.md、compare.md、模型包
 uv run boss explain --index 0  # 单条预测的基准值 + 各特征贡献（元/月）
+uv run boss predict --input samples.csv            # 用模型包预测 + 决策（JSON）
+uv run boss predict --input samples.csv --explain  # 再加逐特征贡献（较慢）
 ```
+
+`samples.csv` 的列名就是 `configs/features.yaml` 里 `input_fields` 的 8 个中文列名；
+删掉其中一列再跑，命令会退出码 2 并指出缺的是哪一列（这就是 M7 的验收动作）。
 
 预期：`prepare` 打印 R1–R10，train/val/test = 6401/1372/1372；`train` 的主指标 `mae`
 在 `reports/eval.json` 中，生产模型默认 `histgb`，并在 `models/bundle-histgb/` 下写出模型包
-（`model.joblib` + `metadata.json`，缺文件/特征清单不符/依赖不符/指纹不符都拒绝加载）；
+（`model.joblib` + `metadata.json` + `background.parquet`，缺文件/特征清单不符/依赖不符/指纹不符都拒绝加载）；
 `explain` 的加和校验 `diff` 小于容差。
 
 加载模型包（核对特征清单、依赖与内容指纹）：
@@ -44,10 +49,19 @@ uv run boss explain --index 0  # 单条预测的基准值 + 各特征贡献（�
 uv run python -c "from boss.bundle import load_bundle; b = load_bundle('models/bundle-histgb'); print(b.name, b.version, b.metadata.dependencies)"
 ```
 
-## 模型包
+## 模型包与推理
 
 `bundle` 的契约（目录结构、`metadata.json` 字段表、核对顺序、错误信息）见
-[`docs/specs/bundle.md`](docs/specs/bundle.md)；验收命令 `uv run pytest tests/unit/test_bundle_roundtrip.py -q`。
+[`docs/specs/bundle.md`](docs/specs/bundle.md)；`predict` 的输入校验与返回结构见
+[`docs/specs/predict.md`](docs/specs/predict.md)。
+
+- 包内 `background.parquet` 是 SHAP 背景数据（训练集采样），解释的基准来自它，
+  推理时不现采、不碰测试集；包里没有它时 `explain=True` 会明确报 `explain_unavailable`。
+- 推理复用 A 的 `build_features`，缺列/类型错/越界/禁用列一律报错并指名字段，不填默认值。
+
+```bash
+uv run pytest tests/unit/test_bundle_roundtrip.py tests/unit/test_predict_validation.py -q
+```
 
 `uv sync` 会把本项目以可编辑模式装进 `.venv`，因此 `.venv\Scripts\boss.exe`
 （Linux/macOS 下是 `.venv/bin/boss`）可以直接用。

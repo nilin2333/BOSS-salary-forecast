@@ -31,6 +31,8 @@ SUPPORTED_SCHEMA_MAJOR = 1
 
 MODEL_FILENAME = "model.joblib"
 METADATA_FILENAME = "metadata.json"
+#: SHAP 背景数据（训练集采样）：解释必须可复现，所以随包带走，不在推理时现采
+BACKGROUND_FILENAME = "background.parquet"
 
 #: 启动核对要用的依赖（serve.md）：python 比主次版本，其余也比主次版本，patch 不比对
 REQUIRED_DEPENDENCIES: tuple[str, ...] = ("python", "scikit-learn", "pandas", "numpy", "shap")
@@ -68,6 +70,17 @@ class MetricsSnapshot(BaseModel):
     slices: dict[str, Any]
 
 
+class BackgroundInfo(BaseModel):
+    """包内 SHAP 背景数据的说明；背景本身在 ``background.parquet``，不塞进 JSON。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    filename: str = BACKGROUND_FILENAME
+    rows: int
+    columns: list[str]
+    source: str = "train"
+
+
 class BundleMetadata(BaseModel):
     """``metadata.json`` 的完整契约；字段含义见 docs/specs/bundle.md 第 3 节。"""
 
@@ -87,6 +100,7 @@ class BundleMetadata(BaseModel):
     config_fingerprint: str
     data_fingerprint: str = ""
     dependencies: dict[str, str]
+    background: BackgroundInfo | None = None
 
     @model_validator(mode="after")
     def _check_invariants(self) -> BundleMetadata:
@@ -117,6 +131,14 @@ class BundleMetadata(BaseModel):
         missing = [name for name in REQUIRED_DEPENDENCIES if not self.dependencies.get(name)]
         if missing:
             raise ValueError(f"dependencies 缺少这些版本字符串：{missing}")
+        if self.background is not None:
+            if self.background.rows <= 0:
+                raise ValueError("background.rows 必须为正数")
+            if list(self.background.columns) != list(self.features):
+                raise ValueError(
+                    "background.columns 必须与 features 逐列一致："
+                    f"background {list(self.background.columns)} / features {list(self.features)}"
+                )
         return self
 
 
@@ -186,11 +208,15 @@ def canonical_payload(meta: BundleMetadata) -> str:
     return json.dumps(data, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
 
 
-def compute_bundle_id(model_bytes: bytes, meta: BundleMetadata) -> str:
-    """模型字节 + 元数据的 sha256；加载时重算，不符即视为包被改写。"""
+def compute_bundle_id(
+    model_bytes: bytes, meta: BundleMetadata, background_bytes: bytes = b""
+) -> str:
+    """模型字节 + 背景数据 + 元数据的 sha256；加载时重算，不符即视为包被改写。"""
 
     digest = hashlib.sha256()
     digest.update(canonical_payload(meta).encode("utf-8"))
+    digest.update(b"\0")
+    digest.update(background_bytes)
     digest.update(b"\0")
     digest.update(model_bytes)
     return digest.hexdigest()

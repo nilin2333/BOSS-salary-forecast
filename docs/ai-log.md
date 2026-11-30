@@ -189,3 +189,49 @@
    - 怎么发现：设计指纹时追问「两次 `boss train` 打出来的包能不能逐字节比对」，发现时间戳是唯一变量。
    - 怎么防止再犯：包里不放时间戳，`bundle_id` 只覆盖「模型字节 + 元数据内容」；
      `save_bundle` 先写模型、最后写元数据，用后者当「包已完整」的标记。
+
+### 提示词 3（C4：predict 的输入校验与解释）
+
+> 实际提示词：`好的`（承接上一轮末尾「我可以接着把 C4 的 predict + test_predict_validation.py 做掉」）
+
+- **目标**：M7 的推理入口真正可用——拿一条原始岗位数据能出「预测 + 决策 + 逐特征贡献」，
+  用错了会被明确拦住。
+- **只做**：`src/boss/predict.py`、`src/boss/features/contract.py`（推理侧只读特征契约）、
+  `boss predict` 子命令、`tests/unit/test_predict_validation.py`；让包内的背景数据随
+  `save_bundle(..., background=...)` 一起交付。
+- **不做**：不写 registry/serve（D 的）、不引入 `service.max_batch_size`（D 的 413 归 D）、
+  不改 A 的 `data/schema.py`。
+- **完成标准**：`uv run pytest tests/unit/test_predict_validation.py -q` 15 passed；
+  缺列/类型错/越界/禁用列/空批量各自抛 `PredictError` 且带 `field`；
+  `expected_value + Σ贡献 == prediction`（容差取 `base.yaml`）；`scripts/ci.py` 全绿。
+- **AI 交回后先核对**：先看它有没有为了读 `features.yaml` 去 import `data`（那是红线），
+  再看 `explain=True` 时背景数据从哪来（不能是推理时现采），最后看 import-linter 三条契约是否仍 KEPT。
+
+### AI 写错了、我发现了（C4）
+
+4. **推理侧为了读 `features.yaml` 差点 import `data`**
+   - 错在哪：初版直接调 A 的 `data/schema.load_features_config`。这会让 `predict` 依赖训练期代码，
+     正好撞上「服务绕过模型包直接 import 训练代码」这条红线，也违反分层契约。
+   - 怎么发现：写 import 时对照 `pyproject.toml` 的 forbidden 契约，发现 `boss.predict` 在
+     `source_modules` 里、`boss.data` 在 `forbidden_modules` 里；跑 `lint-imports` 立刻变红。
+   - 怎么防止再犯：新增 `features/contract.py` 做「只读契约」（input_fields / banned_features /
+     model_features），predict 与服务都能用；再加
+     `test_input_contract_matches_training_schema` 把「契约加载器」与 A 的加载器、B 的
+     `FEATURE_ORDER` 三方对齐，谁改结构谁变红。
+
+5. **`explain=True` 却没有背景数据**
+   - 错在哪：初版默认 `explain=True`，但包里没有背景数据。B 的 `explain_one` 明确要求
+     background 不能为空，于是解释要么去现采训练集（推理时根本拿不到），要么直接崩。
+   - 怎么发现：`test_predict_one_returns_prediction_decision_and_explanation` 变红，
+     报的是 `explain_one 需要 background`。
+   - 怎么防止再犯：背景数据随包走——`save_bundle(..., background=...)` 写
+     `background.parquet` 并计入 `bundle_id`；`train` 末尾用 `sample_background` 采样后传进去；
+     包里没有背景时抛 `explain_unavailable`，而不是给一个没有基准值的「解释」。
+
+6. **import-linter 误伤：间接依赖被判违反分层**
+   - 错在哪：`predict` 接上 `explain` 后，`explain → models.preprocess` 这条间接依赖
+     让「服务与推理不得依赖训练期代码」变红，CI 直接停在第四道门。
+   - 怎么发现：`lint-imports` 输出里直接给了链路 `boss.predict → boss.explain → … → boss.models`。
+   - 怎么防止再犯：判定「解释读 `FEATURE_ORDER` / `original_feature_slices` 是只读常量与预处理器结构，
+     不含训练逻辑」，把该契约改成只禁直接 import（`allow_indirect_imports = true`），
+     并在 `pyproject.toml` 里写明理由，而不是悄悄放宽。

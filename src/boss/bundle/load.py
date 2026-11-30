@@ -40,11 +40,12 @@ from boss.features.build import MODEL_COLUMNS
 
 @dataclass(frozen=True)
 class Bundle:
-    """加载完成的模型包：模型对象 + 训练快照 + 目录。"""
+    """加载完成的模型包：模型对象 + 训练快照 + 目录（+ 可选背景数据）。"""
 
     model: Any
     metadata: BundleMetadata
     path: Path
+    background: Any = None
 
     @property
     def name(self) -> str:
@@ -85,8 +86,9 @@ def load_bundle(
         assert_dependencies(meta)
 
     model_path = root / MODEL_FILENAME
+    background, background_bytes = _read_background(root, meta)
     model_bytes = model_path.read_bytes()
-    actual_id = compute_bundle_id(model_bytes, meta)
+    actual_id = compute_bundle_id(model_bytes, meta, background_bytes)
     if not meta.bundle_id:
         raise BundleError(
             f"{root / METADATA_FILENAME} 缺少 bundle_id；请用 boss.bundle.save_bundle 重新打包"
@@ -100,7 +102,38 @@ def load_bundle(
     model = joblib.load(io.BytesIO(model_bytes))
     if not hasattr(model, "predict"):
         raise BundleError(f"模型包里的对象没有 predict：{type(model).__name__}")
-    return Bundle(model=model, metadata=meta, path=root)
+    return Bundle(model=model, metadata=meta, path=root, background=background)
+
+
+def _read_background(root: Path, meta: BundleMetadata) -> tuple[Any, bytes]:
+    """读包内背景数据（解释用）；声明了但文件缺失、列或行数不符都拒绝。"""
+
+    if meta.background is None:
+        return None, b""
+
+    import pandas as pd  # 只在需要解释的包上拉起 pandas
+
+    path = root / meta.background.filename
+    if not path.is_file():
+        raise BundleError(
+            f"{METADATA_FILENAME} 声明了背景数据但文件不存在：{path.name}"
+            f"（rows={meta.background.rows}）；请用 save_bundle(..., background=...) 重新打包"
+        )
+    payload = path.read_bytes()
+    try:
+        frame = pd.read_parquet(io.BytesIO(payload))
+    except Exception as exc:  # noqa: BLE001 - 解析失败原因很多，统一转成 BundleError
+        raise BundleError(f"背景数据 {path.name} 不是合法 parquet：{exc}") from exc
+    if list(frame.columns) != list(meta.features):
+        raise BundleError(
+            f"背景数据的列与 metadata.features 不一致："
+            f"背景 {list(frame.columns)} / features {list(meta.features)}"
+        )
+    if len(frame) != meta.background.rows:
+        raise BundleError(
+            f"背景数据行数与 metadata 不符：文件 {len(frame)} 行 / 声明 {meta.background.rows} 行"
+        )
+    return frame, payload
 
 
 def _read_metadata(root: Path) -> BundleMetadata:

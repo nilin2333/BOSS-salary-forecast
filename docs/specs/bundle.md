@@ -14,13 +14,17 @@
 ```text
 models/bundle-<production>/          # 例：models/bundle-histgb/
 ├── model.joblib                     # 已拟合的 sklearn Pipeline（preprocess + model），非裸 pkl
-└── metadata.json                    # 训练时口径快照，UTF-8、键排序、缩进 2、结尾换行
+├── metadata.json                    # 训练时口径快照，UTF-8、键排序、缩进 2、结尾换行
+└── background.parquet               # 可选：SHAP 背景数据（训练集采样），解释的基准
 ```
 
-- 两个文件**缺一不可**：只有一个 `pkl` 的目录不是模型包，`load_bundle` 直接拒绝。
+- 前两个文件**缺一不可**：只有一个 `pkl` 的目录不是模型包，`load_bundle` 直接拒绝。
+- `background.parquet` 有则必须与 `metadata.background` 对得上（行数、列顺序），
+  否则拒绝加载：解释必须可复现，不能推理时现采、更不能碰测试集。
 - `save_bundle` 先写 `model.joblib`，最后写 `metadata.json`（后者是「包已完整」的标记）；
   中途失败留下的是残缺目录，加载必被拒，不会出现「看起来能用」的半成品。
-- 目录里不放时间戳，同样的模型 + 同样的元数据两次保存得到同一个 `bundle_id`（内容指纹）。
+- 目录里不放时间戳，同样的模型 + 同样的元数据两次保存得到同一个 `bundle_id`（内容指纹，
+  覆盖模型字节、背景数据与元数据）。
 
 ## 3. `metadata.json` 字段（`extra="forbid"`）
 
@@ -40,6 +44,7 @@ models/bundle-<production>/          # 例：models/bundle-histgb/
 | `config_fingerprint` | str(64 hex) | `config_fingerprint([base, features])` | 排障与 `/health` 展示；**不作为启动拦截条件** |
 | `data_fingerprint` | str（`sha\|sha\|sha` 或空串） | `manifest.json` 三个切分的 `content_sha256` | 同上，仅供排障 |
 | `dependencies` | dict[str,str] | `collect_dependencies()` | `python/scikit-learn/pandas/numpy/shap`；比对**主次版本**，patch 不比对 |
+| `background` | `{filename, rows, columns, source}` \| null | `save_bundle(..., background=...)` | 背景数据的说明；`columns` 必须与 `features` 逐列一致，`rows` 与文件行数一致 |
 
 约束（`BundleMetadata` 校验）：
 
@@ -54,7 +59,8 @@ models/bundle-<production>/          # 例：models/bundle-histgb/
 from boss.bundle import save_bundle, load_bundle, Bundle, BundleError
 
 save_bundle(model, metadata: Mapping[str, Any] | BundleMetadata,
-            out_dir: str | Path, *, version: str = "unversioned") -> Path
+            out_dir: str | Path, *, version: str = "unversioned",
+            background: pd.DataFrame | None = None) -> Path
 
 load_bundle(path: str | Path, *,
             expected_features: Sequence[str] | None = None,
@@ -65,6 +71,7 @@ class Bundle:
     model: Any                    # 已拟合的 Pipeline，具备 predict
     metadata: BundleMetadata      # 见 §3
     path: Path                    # 包目录
+    background: Any = None        # 背景数据（pandas DataFrame）或 None
 ```
 
 - `save_bundle` 的 `metadata` 就是 B 在 `train` 里拼的字典（`model_name / features / decision /
@@ -110,5 +117,5 @@ python -c "from boss.bundle import load_bundle; b=load_bundle('models/bundle-his
 - **不做模型注册与版本别名**：那是 D 的 `registry`（`models/registry/<name>/<version>/`），
   `bundle` 只保证「一个目录 = 一个可核对的包」，`version` 字段留给注册表填。
 - **不在包内重抄特征工程**：`metadata.features` 只是清单，推理时仍调 A 的 `build_features`。
-- **不做输入校验与解释**：`predict`（C4）负责缺列/类型/越界的拦截与 `explain.one` 的拼装，
-  本卡只保证包加载得起来、对得上前提。
+- **输入校验与解释拼装归 `predict`**：见 [predict.md](predict.md)；本卡只保证包加载得起来、
+  背景数据与模型列对得上。

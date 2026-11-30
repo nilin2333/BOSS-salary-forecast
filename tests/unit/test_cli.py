@@ -9,8 +9,8 @@ import pytest
 
 from boss import cli
 
-#: 尚未实现的子命令（C：predict；D：registry、serve）
-UNIMPLEMENTED: tuple[str, ...] = ("predict", "registry", "serve")
+#: 尚未实现的子命令（D：registry、serve）
+UNIMPLEMENTED: tuple[str, ...] = ("registry", "serve")
 
 
 def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
@@ -65,3 +65,10 @@ def test_b_subcommands_are_implemented(name: str) -> None:
         return  # 缺数据是预期的，恰好证明走到了真实实现
     else:
         assert code == 0
+
+
+def test_predict_subcommand_is_implemented() -> None:
+    """C 的 predict 已接通：分发到真实逻辑（无模型包时报 BundleError，不是 NotImplemented）。"""
+
+    # 没有 models/bundle-histgb 时应返回 2 并打印「模型包不可用」，而不是抛 NotImplementedError
+    assert cli.main(["predict", "--input", "samples.csv"]) == 2

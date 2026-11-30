@@ -10,10 +10,12 @@ from __future__ import annotations
 
 from boss.bundle.load import Bundle, assert_dependencies, assert_features, load_bundle
 from boss.bundle.metadata import (
+    BACKGROUND_FILENAME,
     BUNDLE_SCHEMA_VERSION,
     METADATA_FILENAME,
     MODEL_FILENAME,
     REQUIRED_DEPENDENCIES,
+    BackgroundInfo,
     BundleError,
     BundleMetadata,
     collect_dependencies,
@@ -21,10 +23,12 @@ from boss.bundle.metadata import (
 from boss.bundle.save import save_bundle
 
 __all__ = [
+    "BACKGROUND_FILENAME",
     "BUNDLE_SCHEMA_VERSION",
     "METADATA_FILENAME",
     "MODEL_FILENAME",
     "REQUIRED_DEPENDENCIES",
+    "BackgroundInfo",
     "Bundle",
     "BundleError",
     "BundleMetadata",
