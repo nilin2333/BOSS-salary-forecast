@@ -14,22 +14,21 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.pipeline import Pipeline
 
 from .preprocess import build_preprocessor
-from .registry import register
+from .registry import register, require_param
 
 
 @register("histgb", kind="树模型")
-def make_histgb(seed: int = 42, params: dict[str, Any] | None = None) -> Pipeline:
-    params = params or {}
+def make_histgb(seed: int, params: dict[str, Any]) -> Pipeline:
     return Pipeline(
         steps=[
             ("preprocess", build_preprocessor()),
             (
                 "model",
                 HistGradientBoostingRegressor(
-                    max_iter=int(params.get("max_iter", 300)),
-                    learning_rate=float(params.get("learning_rate", 0.05)),
-                    max_leaf_nodes=int(params.get("max_leaf_nodes", 31)),
-                    l2_regularization=float(params.get("l2_regularization", 1.0)),
+                    max_iter=int(require_param("histgb", params, "max_iter")),
+                    learning_rate=float(require_param("histgb", params, "learning_rate")),
+                    max_leaf_nodes=int(require_param("histgb", params, "max_leaf_nodes")),
+                    l2_regularization=float(require_param("histgb", params, "l2_regularization")),
                     random_state=seed,
                 ),
             ),

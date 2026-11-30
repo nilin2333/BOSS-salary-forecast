@@ -17,6 +17,8 @@ from typing import Any
 
 from sklearn.pipeline import Pipeline
 
+from boss.config import ConfigError
+
 #: 模型工厂签名：(seed, params) -> 已装配好的 Pipeline（含预处理器）
 ModelFactory = Callable[..., Pipeline]
 
@@ -66,7 +68,17 @@ def available_models() -> list[str]:
     return sorted(_FACTORIES)
 
 
-def build_model(name: str, *, seed: int, params: dict[str, Any] | None = None) -> Pipeline:
-    """便捷构造：按名字取工厂并实例化 Pipeline。"""
+def build_model(name: str, *, seed: int, params: dict[str, Any]) -> Pipeline:
+    """便捷构造：按名字取工厂并实例化 Pipeline；超参由调用方从配置传入。"""
 
-    return get_model(name)(seed=seed, params=params or {})
+    return get_model(name)(seed=seed, params=params)
+
+
+def require_param(model: str, params: dict[str, Any], key: str) -> Any:
+    """读取模型超参；缺键直接报错，不在代码里留隐藏默认值。"""
+
+    if key not in params:
+        raise ConfigError(
+            f"模型 {model!r} 缺少超参 {key!r}；请在 base.yaml 的 models.params.{model}.{key} 配置"
+        )
+    return params[key]

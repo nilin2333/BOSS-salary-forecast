@@ -48,7 +48,7 @@ def _make(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
 def test_compare_global_importance_structure() -> None:
     cfg = load_config()
     df, y = _make(400, seed=11)
-    pipe = models.build_model("histgb", seed=cfg.seed, params={})
+    pipe = models.build_model("histgb", seed=cfg.seed, params=cfg.models.params["histgb"])
     pipe.fit(df, y)
 
     compare = compare_global_importance(pipe, df, y, cfg)
@@ -66,7 +66,7 @@ def test_compare_global_importance_structure() -> None:
 def test_compare_uses_train_background_only() -> None:
     cfg = load_config()
     df, y = _make(400, seed=7)
-    pipe = models.build_model("histgb", seed=cfg.seed, params={})
+    pipe = models.build_model("histgb", seed=cfg.seed, params=cfg.models.params["histgb"])
     pipe.fit(df, y)
 
     compare = compare_global_importance(pipe, df, y, cfg)
@@ -78,7 +78,7 @@ def test_compare_uses_train_background_only() -> None:
 def test_compare_is_deterministic() -> None:
     cfg = load_config()
     df, y = _make(400, seed=3)
-    pipe = models.build_model("histgb", seed=cfg.seed, params={})
+    pipe = models.build_model("histgb", seed=cfg.seed, params=cfg.models.params["histgb"])
     pipe.fit(df, y)
 
     first = compare_global_importance(pipe, df, y, cfg)
@@ -89,7 +89,7 @@ def test_compare_is_deterministic() -> None:
 def test_dummy_compare_has_zero_shap_but_permutation_runs() -> None:
     cfg = load_config()
     df, y = _make(300, seed=5)
-    pipe = models.build_model("dummy", seed=cfg.seed, params={})
+    pipe = models.build_model("dummy", seed=cfg.seed, params=cfg.models.params["dummy"])
     pipe.fit(df, y)
 
     compare = compare_global_importance(pipe, df, y, cfg)

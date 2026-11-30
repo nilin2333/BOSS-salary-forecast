@@ -46,14 +46,24 @@ def verify_raw_data(path: str | Path, expected_sha256: str = RAW_DATA_SHA256) ->
 
 
 def provenance(path: str | Path | None = None) -> dict[str, Any]:
-    """返回可写进 manifest / README 的来源信息。"""
+    """返回可写进 manifest / README 的来源信息。
+
+    仓库内的原始文件写**仓库相对路径**，保证 manifest 换台机器仍逐字节一致；
+    仓库外的文件才退回绝对路径（此时本来也无法跨机器复现）。
+    """
+
     target = Path(path) if path is not None else REPO_ROOT / "data" / "raw" / RAW_DATA_FILENAME
+    resolved = target.resolve()
+    try:
+        display = resolved.relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        display = resolved.as_posix()
     return {
         "source_url": RAW_SOURCE_URL,
         "license": RAW_SOURCE_LICENSE,
         "filename": RAW_DATA_FILENAME,
         "sha256": RAW_DATA_SHA256,
-        "path": target.as_posix(),
+        "path": display,
     }
 
 

@@ -71,7 +71,7 @@ def fitted() -> Fitted:
 @pytest.mark.parametrize("name", ["ridge", "histgb"])
 def test_additivity_holds(fitted: Fitted, name: str) -> None:
     cfg, df, y, background = fitted
-    pipe = models.build_model(name, seed=cfg.seed, params=cfg.models.params.get(name, {}))
+    pipe = models.build_model(name, seed=cfg.seed, params=cfg.models.params[name])
     pipe.fit(df, y)
     for i in range(3):
         result = verify_additivity(
@@ -85,10 +85,10 @@ def test_additivity_holds(fitted: Fitted, name: str) -> None:
 
 def test_explain_one_shape_and_unit(fitted: Fitted) -> None:
     cfg, df, y, background = fitted
-    pipe = models.build_model("histgb", seed=cfg.seed, params={})
+    pipe = models.build_model("histgb", seed=cfg.seed, params=cfg.models.params["histgb"])
     pipe.fit(df, y)
-    result = explain_one(pipe, df.iloc[[0]], background=background)
-    assert result["unit"] == "cny_per_month"
+    result = explain_one(pipe, df.iloc[[0]], background=background, unit=cfg.label.unit)
+    assert result["unit"] == cfg.label.unit
     assert set(result["contributions"]) == set(FEATURE_ORDER)
     assert result["n_rows"] == 1
     # 可读名非空、与特征一一对应
@@ -103,9 +103,9 @@ def test_explain_one_shape_and_unit(fitted: Fitted) -> None:
 
 def test_dummy_contributions_are_zero(fitted: Fitted) -> None:
     cfg, df, y, background = fitted
-    pipe = models.build_model("dummy", seed=cfg.seed, params={})
+    pipe = models.build_model("dummy", seed=cfg.seed, params=cfg.models.params["dummy"])
     pipe.fit(df, y)
-    result = explain_one(pipe, df.iloc[[0]], background=background)
+    result = explain_one(pipe, df.iloc[[0]], background=background, unit=cfg.label.unit)
     # 基线无特征归因：贡献全 0，基准值 = 训练集目标中位数（常数预测）
     assert all(abs(v) < 1e-12 for v in result["contributions"].values())
     assert result["expected_value"] == pytest.approx(float(pipe.predict(df.iloc[[0]])[0]), abs=1e-6)
@@ -120,7 +120,7 @@ def test_consistency_after_bundle_roundtrip(fitted: Fitted) -> None:
     from boss.config import DEFAULT_BASE_CONFIG, DEFAULT_FEATURES_CONFIG, config_fingerprint
 
     cfg, df, y, background = fitted
-    pipe = models.build_model("histgb", seed=cfg.seed, params={})
+    pipe = models.build_model("histgb", seed=cfg.seed, params=cfg.models.params["histgb"])
     pipe.fit(df, y)
 
     metadata = {
@@ -142,8 +142,13 @@ def test_consistency_after_bundle_roundtrip(fitted: Fitted) -> None:
     loaded = load_bundle(out)
 
     row = df.iloc[[5]]
-    before = explain_one(pipe, row, background=background)
-    after = explain_one(loaded.model, row, background=background)
+    before = explain_one(pipe, row, background=background, unit=loaded.metadata.contribution_unit)
+    after = explain_one(
+        loaded.model,
+        row,
+        background=background,
+        unit=loaded.metadata.contribution_unit,
+    )
 
     # 原始输出一致（这才是「解释的模型 = 导出的模型」的直接证据）
     assert abs(float(pipe.predict(row)[0]) - float(loaded.model.predict(row)[0])) < 1e-9
@@ -158,7 +163,7 @@ def test_consistency_after_bundle_roundtrip(fitted: Fitted) -> None:
 
 def test_global_importance_sorted(fitted: Fitted) -> None:
     cfg, df, y, background = fitted
-    pipe = models.build_model("histgb", seed=cfg.seed, params={})
+    pipe = models.build_model("histgb", seed=cfg.seed, params=cfg.models.params["histgb"])
     pipe.fit(df, y)
     imp = global_importance(pipe, background, df.head(200))
     assert list(imp.columns) == ["feature", "readable", "mean_abs_shap"]
@@ -169,7 +174,7 @@ def test_global_importance_sorted(fitted: Fitted) -> None:
 
 def test_permutation_importance_sorted(fitted: Fitted) -> None:
     cfg, df, y, _background = fitted
-    pipe = models.build_model("histgb", seed=cfg.seed, params={})
+    pipe = models.build_model("histgb", seed=cfg.seed, params=cfg.models.params["histgb"])
     pipe.fit(df, y)
     imp = permutation_importance_df(pipe, df.head(200), y[:200], seed=cfg.seed)
     assert list(imp.columns) == ["feature", "readable", "permutation_mean"]
@@ -178,7 +183,7 @@ def test_permutation_importance_sorted(fitted: Fitted) -> None:
 
 def test_plot_beeswarm_writes_png(fitted: Fitted, tmp_path: Path) -> None:
     cfg, df, y, background = fitted
-    pipe = models.build_model("histgb", seed=cfg.seed, params={})
+    pipe = models.build_model("histgb", seed=cfg.seed, params=cfg.models.params["histgb"])
     pipe.fit(df, y)
     out = plot_beeswarm(pipe, background, df.head(200), tmp_path / "beeswarm.png")
     assert out.exists()

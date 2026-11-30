@@ -11,7 +11,12 @@ import json
 import math
 from pathlib import Path
 
+from boss.config import load_config
 from boss.evaluation.report import _round_floats, write_reports
+
+
+def _write(report: dict[str, object], tmp_path: Path) -> dict[str, Path]:
+    return write_reports(report, tmp_path, load_config())
 
 
 def _metrics(mae: float, rmse: float, r2: float) -> dict[str, float]:
@@ -64,14 +69,14 @@ def _make_report() -> dict[str, object]:
 
 
 def test_write_reports_creates_three_files(tmp_path: Path) -> None:
-    paths = write_reports(_make_report(), tmp_path)
+    paths = _write(_make_report(), tmp_path)
     for key in ("eval_json", "eval_md", "compare_md"):
         assert paths[key].exists()
         assert paths[key].stat().st_size > 0
 
 
 def test_eval_json_keys_sorted_and_parses(tmp_path: Path) -> None:
-    paths = write_reports(_make_report(), tmp_path)
+    paths = _write(_make_report(), tmp_path)
     data = json.loads(paths["eval_json"].read_text(encoding="utf-8"))
     assert list(data.keys()) == sorted(data.keys())
     assert data["baseline_model"] == "dummy"
@@ -84,17 +89,17 @@ def test_reports_are_deterministic(tmp_path: Path) -> None:
     """删掉报告再跑一次，三份文件逐位一致（无时间戳 / 浮点定长 / 键排序）。"""
 
     report = _make_report()
-    paths = write_reports(report, tmp_path)
+    paths = _write(report, tmp_path)
     before = {key: path.read_bytes() for key, path in paths.items()}
 
-    paths = write_reports(report, tmp_path)
+    paths = _write(report, tmp_path)
     after = {key: path.read_bytes() for key, path in paths.items()}
 
     assert before == after
 
 
 def test_md_mentions_baseline_and_slices(tmp_path: Path) -> None:
-    paths = write_reports(_make_report(), tmp_path)
+    paths = _write(_make_report(), tmp_path)
     md = paths["eval_md"].read_text(encoding="utf-8")
     assert "dummy" in md and "ridge" in md
     assert "city_tier" in md and "一线" in md

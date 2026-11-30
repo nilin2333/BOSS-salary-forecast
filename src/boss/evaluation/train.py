@@ -235,13 +235,18 @@ def build_report(
             (name for name, entry in results.items() if entry.get("is_production")),
             cfg.models.production,
         )
+    if cfg.models.baseline not in results:
+        raise ConfigError(
+            f"基线模型 {cfg.models.baseline!r} 未出现在 models.active={cfg.models.active}，"
+            f"请检查 base.yaml 的 models.baseline / models.active"
+        )
     report: dict[str, Any] = {
         "config_fingerprint": config_fp,
         "data_fingerprint": data_fp,
         "primary_metric": cfg.metrics.primary,
         "secondary_metrics": list(cfg.metrics.secondary),
         "decision_rule": cfg.decision.rule,
-        "baseline_model": "dummy",
+        "baseline_model": cfg.models.baseline,
         "production_model": production_name,
         "production_selection": production_reason or "",
         "dataset": dataset,
@@ -322,28 +327,41 @@ def compare_global_importance(
 
 
 def _read_data_fingerprint(manifest_path: Path) -> str:
-    """从 manifest 读 train/val/test 的 content_sha256 拼成数据指纹；缺失返回空串。"""
+    """从 manifest 读 train/val/test 的 content_sha256 拼成数据指纹。
+
+    manifest 缺失、损坏或缺字段都直接报错，不生成没有指纹的模型包。
+    """
 
     manifest = load_manifest(manifest_path)
     parts: list[str] = []
     for split in ("train", "val", "test"):
-        sha = manifest.get("splits", {}).get(split, {}).get("content_sha256", "")
-        if sha:
-            parts.append(sha)
+        sha = manifest.get("splits", {}).get(split, {}).get("content_sha256")
+        if not isinstance(sha, str) or not sha:
+            raise ConfigError(
+                f"manifest 缺少 splits.{split}.content_sha256：{manifest_path}；"
+                f"请重新运行 uv run boss prepare"
+            )
+        parts.append(sha)
     return "|".join(parts)
 
 
 def load_manifest(manifest_path: str | Path) -> dict[str, Any]:
-    """防御性读取 manifest：缺失 / 损坏都返回空字典，不阻塞训练（只是没有指纹）。"""
+    """读取数据 manifest；缺失 / 损坏 / 结构不符一律报错，不静默降级。"""
 
     path = resolve_path(str(manifest_path))
     if not path.exists():
-        return {}
+        raise ConfigError(f"缺少数据 manifest：{path}；请先运行 uv run boss prepare")
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return {}
-    return raw if isinstance(raw, dict) else {}
+    except (json.JSONDecodeError, OSError) as exc:
+        raise ConfigError(
+            f"数据 manifest 无法解析：{path}（{exc}）；请重新运行 uv run boss prepare"
+        ) from exc
+    if not isinstance(raw, dict):
+        raise ConfigError(
+            f"数据 manifest 结构错误：{path} 顶层应为对象；请重新运行 uv run boss prepare"
+        )
+    return raw
 
 
 def assert_split_matches_manifest(
@@ -418,7 +436,7 @@ def _save_bundle_best_effort(
         "model_name": production_name,
         "features": list(FEATURE_ORDER),
         "decision": report["models"][production_name]["decision"],
-        "contribution_unit": "cny_per_month",
+        "contribution_unit": cfg.label.unit,
         "primary_metric": cfg.metrics.primary,
         "metrics": report["models"][production_name],
         "config_fingerprint": config_fp,
@@ -481,7 +499,7 @@ def run_train(
     )
 
     reports_dir = resolve_path(cfg.paths.reports_dir)
-    paths = write_reports(report, reports_dir, precision=cfg.metrics.report_float_precision)
+    paths = write_reports(report, reports_dir, cfg, precision=cfg.metrics.report_float_precision)
     print(f"[train] 评估报告已生成：{paths['eval_json']}")
     print(f"[train] 生产模型：{production_name}（{production_reason}）")
 

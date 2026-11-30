@@ -50,6 +50,8 @@ class LabelCfg(BaseModel):
 
     name: str
     unit: str
+    #: 报告/页面里展示的单位写法（如「元/月」），与代码口径 unit 分开维护
+    display_unit: str
     transform: str
     parse: str
     valid_min_cny: float
@@ -108,6 +110,7 @@ class ModelsCfg(BaseModel):
     """X1 插件注册表。
 
     - ``active``：全部训练并出现在对比表；
+    - ``baseline``：对比与门禁用到的基线模型名，必须在 ``active`` 里；
     - ``production``：打进模型包的模型名；``None`` 表示由验证集主指标自动选出
       （见 ``boss.evaluation.train.select_production``）；
     - ``selection_rule``：选择规则，目前只允许 ``min_val_primary``（验证集主指标最小）。
@@ -118,6 +121,7 @@ class ModelsCfg(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     active: list[str]
+    baseline: str
     production: str | None = None
     selection_rule: str = "min_val_primary"
     params: dict[str, dict[str, Any]] = {}
@@ -132,6 +136,14 @@ class ExplainCfg(BaseModel):
     permutation_repeats: int
     global_sample_rows: int
     additivity_tolerance: float = 1e-6
+
+
+class ServiceCfg(BaseModel):
+    """推理服务的运行参数（serve.md）：批量上限只写在这里，服务不设默认值。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    max_batch_size: int
 
 
 class QualityCfg(BaseModel):
@@ -160,6 +172,7 @@ class AppConfig(BaseModel):
     gate: GateCfg
     models: ModelsCfg
     explain: ExplainCfg
+    service: ServiceCfg
     quality: QualityCfg
 
 

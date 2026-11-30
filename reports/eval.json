@@ -1,6 +1,6 @@
 {
   "baseline_model": "dummy",
-  "config_fingerprint": "7d4456e6ae8f63c60a1adb4f84c113b6c2da6380a0698acd425ecce41e812ff3",
+  "config_fingerprint": "0a9c28d2ca920261b67254d51dff2efba1e2bca5b0997720c4783fe54393611a",
   "data_fingerprint": "f9e98b3d375be7879cee330d11cf55efc71edd34779a26512417c918d12f4b72|3d250efea8035469203df77ccd982e12879453fa4ea50202b8abaecdd927faef|29ccba29e100d6079f29d3f90c8ea99080cdea059eb14ddfb5a7dd7d4a0fe8e9",
   "dataset": {
     "label": "monthly_salary_max",

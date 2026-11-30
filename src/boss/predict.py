@@ -196,7 +196,12 @@ def _explain_row(bundle: Bundle, row: pd.DataFrame, background: Any) -> dict[str
             None,
         )
 
-    result = explain_one(bundle.model, row, background=frame)
+    result = explain_one(
+        bundle.model,
+        row,
+        background=frame,
+        unit=bundle.metadata.contribution_unit,
+    )
     contributions = result["contributions"]
     if not isinstance(contributions, dict):
         raise PredictError(

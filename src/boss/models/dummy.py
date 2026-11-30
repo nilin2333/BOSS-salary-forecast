@@ -12,15 +12,16 @@ from sklearn.dummy import DummyRegressor
 from sklearn.pipeline import Pipeline
 
 from .preprocess import build_preprocessor
-from .registry import register
+from .registry import register, require_param
 
 
 @register("dummy", kind="基线")
-def make_dummy(seed: int = 42, params: dict[str, Any] | None = None) -> Pipeline:
-    params = params or {}
+def make_dummy(seed: int, params: dict[str, Any]) -> Pipeline:
+    del seed  # 统一工厂签名；常数预测没有随机性
+    strategy = str(require_param("dummy", params, "strategy"))
     return Pipeline(
         steps=[
             ("preprocess", build_preprocessor()),
-            ("model", DummyRegressor(strategy=params.get("strategy", "median"))),
+            ("model", DummyRegressor(strategy=strategy)),
         ]
     )

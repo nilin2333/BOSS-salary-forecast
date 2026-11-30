@@ -8,15 +8,15 @@ from sklearn.linear_model import Ridge
 from sklearn.pipeline import Pipeline
 
 from .preprocess import build_preprocessor
-from .registry import register
+from .registry import register, require_param
 
 
 @register("ridge", kind="线性")
-def make_ridge(seed: int = 42, params: dict[str, Any] | None = None) -> Pipeline:
-    params = params or {}
+def make_ridge(seed: int, params: dict[str, Any]) -> Pipeline:
+    alpha = float(require_param("ridge", params, "alpha"))
     return Pipeline(
         steps=[
             ("preprocess", build_preprocessor()),
-            ("model", Ridge(alpha=float(params.get("alpha", 1.0)))),
+            ("model", Ridge(alpha=alpha, random_state=seed)),
         ]
     )

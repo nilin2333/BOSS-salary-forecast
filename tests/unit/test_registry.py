@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 import boss.models as models
+from boss.config import load_config
 from boss.models import registry
 
 
@@ -24,8 +25,9 @@ def test_at_least_three_models_registered_including_baseline() -> None:
 
 
 def test_config_can_switch_model_by_name() -> None:
+    cfg = load_config()
     for name in models.available_models():
-        pipe = models.build_model(name, seed=7, params={})
+        pipe = models.build_model(name, seed=7, params=cfg.models.params.get(name, {}))
         assert "preprocess" in pipe.named_steps
         assert "model" in pipe.named_steps
 

@@ -78,6 +78,7 @@ def _write_config(tmp: Path, raw_path: Path) -> Path:
     }
     base["models"] = {
         "active": ["dummy", "ridge"],
+        "baseline": "dummy",
         "production": "ridge",
         "params": {"dummy": {"strategy": "median"}, "ridge": {"alpha": 1.0}},
     }

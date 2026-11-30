@@ -149,12 +149,15 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 | 重复处理 | 保留首条 | `clean.dedup_keep=first` | `base.yaml` |
 | 分层容差 / 重试次数 / 最小切分行数 | 0.02 / 64 / 500 | `split.stratify_tolerance` / `split.max_attempts` / `split.min_rows_per_split` | `base.yaml` |
 | 目标列名 / 单位 | `monthly_salary_max` / `cny_per_month` | `label.name` / `label.unit` | `base.yaml` |
+| 报告展示单位 | 元/月 | `label.display_unit` | `base.yaml` |
 | 目标取值 | 岗位薪资区间最高值 | `label.parse=range_max` | `base.yaml` |
 | 目标合法区间 | 1000 – 200000（元/月） | `label.valid_min_cny` / `label.valid_max_cny` | `base.yaml` |
 | 目标折算 | 区间最高值；年薪÷12；日薪×21.75；时薪×21.75×8 | `label.parse` / `label.annual_months` / `label.workdays_per_month` / `label.hours_per_day` | `base.yaml` |
 | 主指标 / 辅助 | `mae` / `rmse`,`r2` | `metrics.primary` / `metrics.secondary` | `base.yaml` |
 | 决策规则 | 回归点预测 | `decision.rule=point_estimate` | `base.yaml` |
+| 基线 / 生产模型 | `dummy` / 验证集主指标最小者 | `models.baseline` / `models.production` + `models.selection_rule` | `base.yaml` |
 | 门禁 | tolerance 0.0；slice_gap_max 0.05（待首版报告校准） | `gate.tolerance` / `gate.slice_gap_max` | `base.yaml` |
+| 批量预测上限 | 1000 条 | `service.max_batch_size` | `base.yaml`（D） |
 | 进模型 / 输入字段 / 禁用 / 切片列 | 见文件 | `model_features` / `input_fields` / `banned_features` / `slices` | `features.yaml`（A） |
 
 **变更流程**：口径数字变化时，`docs/design.md` + `docs/adr/` + `configs/` 必须同一次提交；只改一处即视为文档与代码不一致（红线）。A 新需要的 `base.yaml` 键向 B 提，B 加校验，同一提交完成。

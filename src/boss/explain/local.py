@@ -36,9 +36,6 @@ from sklearn.tree import DecisionTreeRegressor
 from boss.features.names import readable_name
 from boss.features.space import FEATURE_ORDER, original_feature_slices
 
-#: 贡献所在的输出空间（回归 = 预测月薪上限，元/月）
-CONTRIBUTION_UNIT = "cny_per_month"
-
 _TREE_ESTIMATORS: tuple[type[BaseEstimator], ...] = (
     HistGradientBoostingRegressor,
     GradientBoostingRegressor,
@@ -125,6 +122,8 @@ def explain_one(
     model: Pipeline,
     row: pd.DataFrame | pd.Series,
     background: pd.DataFrame | None = None,
+    *,
+    unit: str,
     tolerance: float = 1e-6,
 ) -> dict[str, Any]:
     """对一条或多条输入给出 SHAP 归因。
@@ -152,7 +151,7 @@ def explain_one(
         "contributions": contributions,
         "feature_names": names,
         "readable_names": rnames,
-        "unit": CONTRIBUTION_UNIT,
+        "unit": unit,
         "n_rows": len(x),
     }
 

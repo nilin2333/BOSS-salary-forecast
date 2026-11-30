@@ -22,6 +22,8 @@ paths:
 label:
   name: monthly_salary_max
   unit: cny_per_month
+  # 报告/页面展示用写法；代码口径仍用上面的 unit
+  display_unit: 元/月
   transform: none
   parse: range_max
   # 合法区间只用于目标契约断言，不参与训练或输出
@@ -72,6 +74,8 @@ gate:
 # 并在这里 active 加名字，train 调用方一行不改。
 models:
   active: [dummy, ridge, histgb]
+  # 基线模型名：必须出现在 active 里；报告与门禁的「必须越过」对象
+  baseline: dummy
   # production 写名字 = 人工钉死；写 null = 由验证集主指标自动选（不许看测试集）。
   # 人工钉死的名字若在验证集上不是最优，train 会直接报错，避免报告自相矛盾。
   production: null
@@ -101,6 +105,10 @@ explain:
   global_sample_rows: 300
   # expected_value + Σ贡献 与原始预测值（元/月）的容差
   additivity_tolerance: 1.0e-6
+
+# 推理服务（D 执行，serve.md）：批量上限只在这里，服务缺键时报错不默认 1000。
+service:
+  max_batch_size: 1000
 
 # 质量门（C 执行，任务 M8 / C8）：门槛只允许写在这一段，
 # scripts/ci.py 从这里读并传给命令；tests/architecture/test_guards.py 守住这些值不被悄悄调低。

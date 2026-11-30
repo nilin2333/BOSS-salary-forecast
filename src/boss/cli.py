@@ -83,6 +83,33 @@ def build_parser() -> argparse.ArgumentParser:
     parsers["predict"].add_argument(
         "--explain", action="store_true", help="同时输出逐特征贡献（SHAP，逐行较慢）"
     )
+
+    # ---- D：registry ----
+    registry_parsers = parsers["registry"].add_subparsers(
+        dest="registry_command", metavar="ACTION", required=True
+    )
+    add_parser = registry_parsers.add_parser("add", help="登记模型包（分配版本、挂 challenger）")
+    add_parser.add_argument("--bundle", required=True, help="模型包目录（bundle.save 产物）")
+    add_parser.add_argument("--version", default=None, help="显式版本 vN；默认自动取下一个")
+    add_parser.add_argument("--actor", default="cli", help="审计里的操作者标识")
+    add_parser.add_argument("--reason", default="", help="审计里的原因说明")
+
+    promote_parser = registry_parsers.add_parser("promote", help="过三条门禁后晋升 champion")
+    promote_parser.add_argument("--to", required=True, help="目标版本：vN 或 name/vN")
+    promote_parser.add_argument("--actor", default="cli", help="审计里的操作者标识")
+    promote_parser.add_argument("--reason", default="", help="审计里的原因说明")
+
+    rollback_parser = registry_parsers.add_parser("rollback", help="应急回退 champion")
+    rollback_parser.add_argument("--to", required=True, help="目标版本：vN 或 name/vN")
+    rollback_parser.add_argument("--actor", default="cli", help="审计里的操作者标识")
+    rollback_parser.add_argument("--reason", default="", help="审计里的原因说明")
+
+    # ---- D：serve ----
+    parsers["serve"].add_argument("--host", default="127.0.0.1", help="监听地址")
+    parsers["serve"].add_argument("--port", type=int, default=8000, help="监听端口")
+    parsers["serve"].add_argument(
+        "--bundle", default=None, help="模型包目录；默认 registry champion 或 bundle-<production>"
+    )
     return parser
 
 
@@ -149,9 +176,14 @@ def _run_explain(args: argparse.Namespace) -> int:
         )
     train_df = pd.read_parquet(train_path)
     x_train: Any = build_features(train_df)
+    y_train = train_df[cfg.label.name]
 
     background = sample_background(
-        x_train, cfg.explain.background_samples, cfg.explain.background_seed
+        x_train,
+        cfg.explain.background_samples,
+        cfg.explain.background_seed,
+        y=y_train,
+        stratify_bins=cfg.explain.background_stratify_bins,
     )
     model = _load_or_train_production(cfg, args.bundle)
 
@@ -160,8 +192,8 @@ def _run_explain(args: argparse.Namespace) -> int:
     fig = plot_beeswarm(model, background, x_train.head(300), shap_dir / "global_beeswarm.png")
     importance = global_importance(model, background, x_train.head(300))
     print(
-        f"[explain] 背景数据：训练集随机采样 {len(background)} 条"
-        f"（种子 {cfg.explain.background_seed}）"
+        f"[explain] 背景数据：训练集按目标 {cfg.explain.background_stratify_bins} "
+        f"分位桶分层采样 {len(background)} 条（种子 {cfg.explain.background_seed}）"
     )
     print(f"[explain] 全局 beeswarm 图：{fig}")
     print("Top-5 重要特征（平均|SHAP|，单位 元/月）：")
@@ -180,7 +212,7 @@ def _run_explain(args: argparse.Namespace) -> int:
     if args.index < 0 or args.index >= len(x_test):
         raise ConfigError(f"--index {args.index} 超出范围 [0, {len(x_test)})")
     row = x_test.iloc[[args.index]]
-    result = explain_one(model, row, background=background)
+    result = explain_one(model, row, background=background, unit=cfg.label.unit)
     additivity = verify_additivity(
         model, row, background, tolerance=cfg.explain.additivity_tolerance
     )
@@ -238,6 +270,104 @@ def _run_predict(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_registry(args: argparse.Namespace) -> int:
+    """D：注册表 add / promote / rollback；退出码由错误类型携带。"""
+
+    from boss.config import ConfigError, load_config
+    from boss.features.contract import load_features_contract
+    from boss.registry import RegistryError, add_bundle, promote, rollback
+    from boss.registry.errors import GateRejected
+
+    try:
+        cfg = load_config()
+        contract = load_features_contract()
+    except ConfigError as exc:
+        print(f"[registry] 配置错误：{exc}", file=sys.stderr)
+        return 2
+
+    try:
+        if args.registry_command == "add":
+            registered = add_bundle(
+                cfg,
+                contract,
+                args.bundle,
+                version=args.version,
+                actor=args.actor,
+                reason=args.reason,
+            )
+            print(f"[registry] 已登记 {registered.ref.alias} → {registered.path}")
+            return 0
+
+        if args.registry_command == "promote":
+            promoted = promote(
+                cfg,
+                contract,
+                args.to,
+                actor=args.actor,
+                reason=args.reason,
+            )
+            previous = promoted.previous_champion or "无"
+            print(f"[registry] 门禁通过：champion {previous} → {promoted.ref.alias}")
+            for check in promoted.gate.checks:
+                state = "跳过" if check.skipped else ("通过" if check.passed else "失败")
+                print(f"  [{state}] {check.name}: {check.detail}")
+            return 0
+
+        if args.registry_command == "rollback":
+            rolled = rollback(
+                cfg,
+                contract,
+                args.to,
+                actor=args.actor,
+                reason=args.reason,
+            )
+            print(f"[registry] 已回退：champion {rolled.previous_champion} → {rolled.ref.alias}")
+            return 0
+
+        raise RegistryError(f"未知 registry 子命令 {args.registry_command!r}")
+    except GateRejected as exc:
+        print(f"[registry] 拒绝晋升：{exc}", file=sys.stderr)
+        return exc.exit_code
+    except RegistryError as exc:
+        print(f"[registry] {exc}", file=sys.stderr)
+        return exc.exit_code
+
+
+def _run_serve(args: argparse.Namespace) -> int:
+    """D：装载 champion 模型包并启动 FastAPI（启动核对失败即退出码 2）。"""
+
+    from boss.config import ConfigError, load_config
+    from boss.service.deps import load_startup_bundle
+    from boss.service.errors import BundleStartupError
+    from boss.service.main import create_app
+
+    try:
+        cfg = load_config()
+    except ConfigError as exc:
+        print(f"[serve] 配置错误：{exc}", file=sys.stderr)
+        return 2
+
+    try:
+        loaded = load_startup_bundle(cfg, args.bundle)
+    except BundleStartupError as exc:
+        print(f"[serve] 启动失败：{exc}", file=sys.stderr)
+        return 2
+
+    meta = loaded.bundle.metadata
+    champion = loaded.champion or "null"
+    print(
+        f"[serve] loaded bundle={loaded.label} source={loaded.source} "
+        f"config_fp={meta.config_fingerprint} data_fp={meta.data_fingerprint} "
+        f"champion={champion}"
+    )
+
+    import uvicorn
+
+    app = create_app(loaded, cfg=cfg)
+    uvicorn.run(app, host=args.host, port=args.port)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """解析参数并分发；未实现的分支统一抛 NotImplementedError。"""
 
@@ -266,6 +396,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "predict":
         return _run_predict(args)
+
+    if args.command == "registry":
+        return _run_registry(args)
+
+    if args.command == "serve":
+        return _run_serve(args)
 
     msg = f"子命令 {args.command!r} 尚未实现；当前已接通 prepare / train / explain / predict"
     raise NotImplementedError(msg)

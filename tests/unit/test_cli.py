@@ -1,16 +1,14 @@
-"""cli 冒烟测试：`--help` 可用；已实现的子命令能分发到真实逻辑，
-未实现的子命令明确报「未实现」。"""
+"""cli 冒烟测试：`--help` 可用；各子命令能分发到真实逻辑。"""
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
 from boss import cli
-
-#: 尚未实现的子命令（D：registry、serve）
-UNIMPLEMENTED: tuple[str, ...] = ("registry", "serve")
 
 
 def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
@@ -22,10 +20,45 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
         assert name in printed
 
 
-@pytest.mark.parametrize("name", UNIMPLEMENTED)
-def test_unimplemented_subcommands(name: str) -> None:
-    with pytest.raises(NotImplementedError):
-        cli.main([name])
+def test_registry_add_dispatches(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D 的 registry 已接通：add 分发到 store，参数透传，不真写注册表。"""
+
+    captured: dict[str, Any] = {}
+
+    def fake_add(
+        cfg: object,
+        contract: object,
+        bundle: str,
+        *,
+        version: str | None = None,
+        actor: str = "cli",
+        reason: str = "",
+    ) -> Any:
+        captured.update(
+            bundle=bundle,
+            version=version,
+            actor=actor,
+            reason=reason,
+        )
+        return SimpleNamespace(
+            ref=SimpleNamespace(alias="histgb/v1"),
+            path="models/registry/histgb/v1",
+        )
+
+    monkeypatch.setattr("boss.registry.add_bundle", fake_add)
+    assert cli.main(["registry", "add", "--bundle", "bundle-dir", "--actor", "test"]) == 0
+    assert captured == {
+        "bundle": "bundle-dir",
+        "version": None,
+        "actor": "test",
+        "reason": "",
+    }
+
+
+def test_serve_without_bundle_returns_two() -> None:
+    """D 的 serve 已接通：没有 champion/production 包时返回 2，而不是 NotImplementedError。"""
+
+    assert cli.main(["serve"]) == 2
 
 
 def test_prepare_dispatches_with_config_and_features(
