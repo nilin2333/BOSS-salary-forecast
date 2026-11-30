@@ -56,6 +56,7 @@
 | M8 端到端冒烟 | `tests/e2e/test_pipeline.py` | `uv run pytest tests/e2e/test_pipeline.py -q` | 5 passed；合成 1500 行 xlsx 跑通 prepare→train→predict，不读真实 `data/` |
 | C8 严格门 | `scripts/ci.py`、`configs/base.yaml` 的 `quality` 段、`pyproject.toml` | `uv run python scripts/ci.py` | 门槛只有一处：覆盖率下限、契约条数、道数、`mypy_strict` 全部从 `quality` 读；`pyproject` 不再写 `fail_under` |
 | C9 守门测试 | `tests/architecture/test_guards.py` | `uv run pytest tests/architecture/test_guards.py -q` | 7 passed；调低门槛、删契约、放宽 strict、增减质量门道数、`sys.path` 花招各自变红 |
+| C10 变异测试 | `scripts/mutate.py`、`reports/mutation/report.json`、`docs/mutation-review.md` | `uv run python scripts/mutate.py` | 两个步骤（`clean.py` 14 个 + `decision.py` 4 个）合计 18 个变异体：17 被抓、1 个等价变异写明理由，退出码 0 |
 
 ### 2. 断言反例（每条都有对应测试）
 
@@ -77,10 +78,8 @@
 | 1 | 把 `quality.coverage_min` 从 60 改成 40 | `test_coverage_threshold_cannot_be_lowered` | 1 failed：`覆盖率门槛被调低到 40%，历史基线是 60%`；还原后 7 passed |
 | 2 | 给 `src/boss/cli.py` 加一个没用的 `import platform` | `uv run python scripts/ci.py` 第 1 道（ruff F401） | 质量门在第一步退出码 1（`F401 platform imported but unused`）；删掉后全绿 |
 
-### 4. 待补（Day5，未完成前不认领）
+### 4. 待补（未完成前不认领）
 
-- **C10 变异测试**：≥2 个步骤、变异体合计 ≥15，报告落 `reports/mutation/`；漏掉的补测试或写进
-  `docs/mutation-review.md`。
 - C3 注册表版本号（`version` 字段）与 D 的 `boss registry add` 交接。
 - C2 README 的「干净环境复现」仍需在全新 venv 里实测（本机没装 uv，`uv sync` 跑不了）。
 

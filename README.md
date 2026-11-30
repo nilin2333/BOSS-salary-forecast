@@ -112,6 +112,16 @@ reports/            评估与解释报告（提交进 Git，作为证据）
 `tests/architecture/test_guards.py` 守住这些值不被悄悄调低、契约不被删、质量门道数不变。
 调低门槛会让守门测试变红，而不是让质量门悄悄变松。
 
+### 变异测试（C10）
+
+```bash
+uv run python scripts/mutate.py     # 临时改坏 clean.py / decision.py，跑对应单测，再还原
+```
+
+两个步骤共 18 个变异体，报告落 `reports/mutation/report.json` 与 `report.md`；
+存活的变异体要么补测试、要么在 [`docs/mutation-review.md`](docs/mutation-review.md) 写明理由
+（当前 17 个被抓、1 个是等价变异）。
+
 ## 约定
 
 - 所有阈值、种子、超参只写在 `configs/base.yaml`，代码里不出现魔法数字。

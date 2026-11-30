@@ -25,3 +25,10 @@ def test_decide_does_not_binarize() -> None:
 
     result = decide(np.array([9999.0, 10001.0]))
     assert set(result.tolist()) == {9999.0, 10001.0}
+
+
+def test_decide_preserves_row_order() -> None:
+    """点预测必须与输入逐行对应：降序输入也要原样返回，不能排序。"""
+
+    pred = np.array([30000.0, 15000.0, 8200.5])
+    assert decide(pred).tolist() == pytest.approx([30000.0, 15000.0, 8200.5])
