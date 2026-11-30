@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal, cast
 
 import pandas as pd
 
@@ -217,7 +217,8 @@ def dedupe_jobs(
     if keep not in ("first", "last"):
         raise ValueError(f"clean.dedup_keep 只支持 first/last，收到 {keep!r}")
     _require_columns(df, entity_keys)
-    return df.drop_duplicates(subset=list(entity_keys), keep=keep)
+    keep_literal = cast("Literal['first', 'last']", keep)
+    return df.drop_duplicates(subset=list(entity_keys), keep=keep_literal)
 
 
 def clean_jobs(

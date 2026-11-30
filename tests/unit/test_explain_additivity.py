@@ -9,7 +9,6 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-import joblib
 import numpy as np
 import pandas as pd
 import pytest
@@ -112,25 +111,49 @@ def test_dummy_contributions_are_zero(fitted: Fitted) -> None:
     assert result["expected_value"] == pytest.approx(float(pipe.predict(df.iloc[[0]])[0]), abs=1e-6)
 
 
-def test_consistency_after_joblib_roundtrip(fitted: Fitted) -> None:
-    """B12：从包（joblib 等价物）加载后解释同一输入，与训练时原始输出一致 ——
-    证明「解释的模型 = 导出的模型」。"""
+def test_consistency_after_bundle_roundtrip(fitted: Fitted) -> None:
+    """B12：从**真实 bundle**加载后解释同一输入，与训练时的原始输出一致 ——
+    证明「解释的模型 = 导出的模型」。走 save_bundle / load_bundle 全链路，
+    而不是 joblib 等价物。"""
+
+    from boss.bundle import load_bundle, save_bundle
+    from boss.config import DEFAULT_BASE_CONFIG, DEFAULT_FEATURES_CONFIG, config_fingerprint
 
     cfg, df, y, background = fitted
     pipe = models.build_model("histgb", seed=cfg.seed, params={})
     pipe.fit(df, y)
-    bundle_path = Path(tempfile.gettempdir()) / "boss_consistency_bundle.joblib"
-    joblib.dump(pipe, bundle_path)
-    loaded = joblib.load(bundle_path)
+
+    metadata = {
+        "model_name": "histgb",
+        "features": list(FEATURE_ORDER),
+        "decision": {"rule": "point_estimate"},
+        "contribution_unit": "cny_per_month",
+        "primary_metric": "mae",
+        "metrics": {
+            "val_metrics": {"mae": 100.0, "rmse": 200.0, "r2": 0.4},
+            "test_metrics": {"mae": 110.0, "rmse": 210.0, "r2": 0.3},
+            "slices": {},
+        },
+        "config_fingerprint": config_fingerprint([DEFAULT_BASE_CONFIG, DEFAULT_FEATURES_CONFIG]),
+        "data_fingerprint": "",
+    }
+    out = Path(tempfile.mkdtemp()) / "bundle-histgb"
+    save_bundle(pipe, metadata, out, background=background)
+    loaded = load_bundle(out)
 
     row = df.iloc[[5]]
     before = explain_one(pipe, row, background=background)
-    after = explain_one(loaded, row, background=background)
-    # 原始输出一致
-    assert abs(float(pipe.predict(row)[0]) - float(loaded.predict(row)[0])) < 1e-9
-    # 贡献逐特征一致
+    after = explain_one(loaded.model, row, background=background)
+
+    # 原始输出一致（这才是「解释的模型 = 导出的模型」的直接证据）
+    assert abs(float(pipe.predict(row)[0]) - float(loaded.model.predict(row)[0])) < 1e-9
+    # 基准值一致
+    assert abs(before["expected_value"] - after["expected_value"]) < 1e-9
+    # 每个特征的贡献一致
     for feat in FEATURE_ORDER:
         assert abs(before["contributions"][feat] - after["contributions"][feat]) < 1e-9
+    # 解释单位随包保存、加载后不变
+    assert loaded.metadata.contribution_unit == "cny_per_month"
 
 
 def test_global_importance_sorted(fitted: Fitted) -> None:

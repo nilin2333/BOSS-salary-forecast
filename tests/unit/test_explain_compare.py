@@ -38,8 +38,10 @@ def _make(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
     )
     df = df[list(FEATURE_ORDER)]
     y = (
-        (df["is_senior"] == 1) | (df["city"] == "北京") | (df["skill_count"] >= 8)
-    ).astype(int).to_numpy()
+        ((df["is_senior"] == 1) | (df["city"] == "北京") | (df["skill_count"] >= 8))
+        .astype(int)
+        .to_numpy()
+    )
     return df, y
 
 
@@ -52,9 +54,7 @@ def test_compare_global_importance_structure() -> None:
     compare = compare_global_importance(pipe, df, y, cfg)
 
     assert len(compare["rows"]) == len(FEATURE_ORDER)
-    assert [row["shap_rank"] for row in compare["rows"]] == list(
-        range(1, len(FEATURE_ORDER) + 1)
-    )
+    assert [row["shap_rank"] for row in compare["rows"]] == list(range(1, len(FEATURE_ORDER) + 1))
     for row in compare["rows"]:
         assert 1 <= row["permutation_rank"] <= len(FEATURE_ORDER)
     assert len(compare["shap_top5"]) == 5
@@ -99,7 +99,7 @@ def test_dummy_compare_has_zero_shap_but_permutation_runs() -> None:
 
 def test_model_kind_label_from_plugin() -> None:
     assert models.model_kind("dummy") == "基线"
-    assert models.model_kind("logistic") == "线性"
+    assert models.model_kind("ridge") == "线性"
     assert models.model_kind("histgb") == "树模型"
     assert models.model_kind("does_not_exist") is None
 
@@ -115,10 +115,18 @@ def test_background_sampling_is_stratified_and_reproducible() -> None:
     cfg = load_config()
     df, y = _make(400, seed=9)
     bg1 = sample_background(
-        df, y, cfg.explain.background_samples, cfg.explain.background_seed
+        df,
+        cfg.explain.background_samples,
+        cfg.explain.background_seed,
+        y=y,
+        stratify_bins=cfg.explain.background_stratify_bins,
     )
     bg2 = sample_background(
-        df, y, cfg.explain.background_samples, cfg.explain.background_seed
+        df,
+        cfg.explain.background_samples,
+        cfg.explain.background_seed,
+        y=y,
+        stratify_bins=cfg.explain.background_stratify_bins,
     )
     assert len(bg1) == cfg.explain.background_samples
     assert bg1.equals(bg2)

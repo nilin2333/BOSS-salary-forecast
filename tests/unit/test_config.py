@@ -19,11 +19,12 @@ from boss.config import REPO_ROOT, ConfigError, config_fingerprint, load_config
 def test_loads_real_base_config() -> None:
     cfg = load_config()
     assert cfg.seed == 42
-    assert cfg.metrics.primary == "pr_auc"
-    assert cfg.metrics.secondary == ["roc_auc", "brier"]
-    assert cfg.decision.rule == "threshold_max_f1"
+    assert cfg.metrics.primary == "mae"
+    assert cfg.metrics.secondary == ["rmse", "r2"]
+    assert cfg.decision.rule == "point_estimate"
     assert "dummy" in cfg.models.active
-    assert cfg.models.production in cfg.models.active
+    if cfg.models.production is not None:
+        assert cfg.models.production in cfg.models.active
 
 
 def test_fingerprint_is_stable_hex() -> None:
@@ -35,9 +36,7 @@ def test_fingerprint_is_stable_hex() -> None:
 
 
 def _dump_bad(extra: dict[str, object]) -> Path:
-    raw = yaml.safe_load(
-        (REPO_ROOT / "configs/base.yaml").read_text(encoding="utf-8")
-    )
+    raw = yaml.safe_load((REPO_ROOT / "configs/base.yaml").read_text(encoding="utf-8"))
     raw.update(extra)
     path = Path(tempfile.gettempdir()) / "boss_bad_base.yaml"
     path.write_text(yaml.safe_dump(raw, allow_unicode=True), encoding="utf-8")
@@ -48,7 +47,10 @@ def test_extra_key_rejected_with_clear_message() -> None:
     path = _dump_bad({"sead": 42})  # 拼错 seed
     with pytest.raises(ConfigError) as excinfo:
         load_config(path)
-    assert "sead" in str(excinfo.value) or "extra" in str(excinfo.value).lower()
+    message = str(excinfo.value)
+    # 验收：必须点名拼错的键，不能只说「配置错了」——否则使用者不知道改哪
+    assert "sead" in message
+    assert "Extra inputs are not permitted" in message or "extra_forbidden" in message
 
 
 def test_wrong_value_type_rejected() -> None:

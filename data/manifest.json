@@ -84,14 +84,14 @@
     ],
     "total_input_rows": 15897
   },
-  "config_fingerprint": "2b9ea9b18b53acfcf127cb93459c9c9e2777d3774c021e544e8d3cdef3c6ec6f",
+  "config_fingerprint": "7d4456e6ae8f63c60a1adb4f84c113b6c2da6380a0698acd425ecce41e812ff3",
   "dataset": "boss-monthly-salary",
   "entity_keys": [
     "公司名称",
     "职位",
     "地区"
   ],
-  "features_fingerprint": "b65eb12f0bf744efd95fa41dc8ac1e7019dca4bed5a3ec2d88982c49fccf62e1",
+  "features_fingerprint": "a158e431e56b89efd0a25553aa64e98ba59cbd18969d721d7cfe75e25d11d92f",
   "input_fields": [
     "职位",
     "地区",
@@ -131,7 +131,7 @@
   "provenance": {
     "filename": "boss直聘数据.xlsx",
     "license": "以源仓库 LICENSE 为准；许可未确认前，原始数据不得对外分发，也不得提交进 Git",
-    "path": "D:/第二次小组项目作业/data/raw/boss直聘数据.xlsx",
+    "path": "D:/boss直聘薪资预测/boss-zhipin-salary-forecast/data/raw/boss直聘数据.xlsx",
     "sha256": "26387d280015f88509464a8fe2d9c00b66c36089bd87f88b9013c11ee387230d",
     "source_url": "https://github.com/poboll/bosszhipin_spider.git"
   },

@@ -1,6 +1,6 @@
 {
   "baseline_model": "dummy",
-  "config_fingerprint": "2b9ea9b18b53acfcf127cb93459c9c9e2777d3774c021e544e8d3cdef3c6ec6f",
+  "config_fingerprint": "7d4456e6ae8f63c60a1adb4f84c113b6c2da6380a0698acd425ecce41e812ff3",
   "data_fingerprint": "f9e98b3d375be7879cee330d11cf55efc71edd34779a26512417c918d12f4b72|3d250efea8035469203df77ccd982e12879453fa4ea50202b8abaecdd927faef|29ccba29e100d6079f29d3f90c8ea99080cdea059eb14ddfb5a7dd7d4a0fe8e9",
   "dataset": {
     "label": "monthly_salary_max",
@@ -220,6 +220,7 @@
       "decision": {
         "rule": "point_estimate"
       },
+      "is_production": true,
       "kind": "树模型",
       "slices": {
         "city_tier": {
@@ -354,6 +355,8 @@
     }
   },
   "primary_metric": "mae",
+  "production_model": "histgb",
+  "production_selection": "自动选择：验证集 mae 最小者（histgb = 4703.4058）；测试集不参与选择（B6 测试集只用一次）。",
   "secondary_metrics": [
     "rmse",
     "r2"

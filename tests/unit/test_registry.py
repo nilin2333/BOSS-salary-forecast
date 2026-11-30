@@ -43,7 +43,7 @@ def test_duplicate_register_raises() -> None:
     with pytest.raises(ValueError, match="已注册"):
 
         @registry.register("dummy")
-        def _duplicate(seed: int = 42, params: dict | None = None) -> None:
+        def _duplicate(seed: int = 42, params: dict[str, object] | None = None) -> None:
             return None
 
 
@@ -53,7 +53,7 @@ def test_new_file_is_auto_registered(tmp_path: Path, monkeypatch: pytest.MonkeyP
     plugin = tmp_path / "auto_plugin_model.py"
     plugin.write_text(
         textwrap.dedent(
-            '''
+            """
             from __future__ import annotations
             from typing import Any
             from sklearn.dummy import DummyClassifier
@@ -69,7 +69,7 @@ def test_new_file_is_auto_registered(tmp_path: Path, monkeypatch: pytest.MonkeyP
                         ("model", DummyClassifier(strategy="most_frequent", random_state=seed)),
                     ]
                 )
-            '''
+            """
         ),
         encoding="utf-8",
     )

@@ -48,14 +48,18 @@ def permutation_importance_df(
     x: pd.DataFrame,
     y: np.ndarray | list[float],
     seed: int,
+    n_repeats: int = 5,
 ) -> pd.DataFrame:
-    """置换重要性（与 SHAP 对照用），按均值降序；scoring 为负 MAE，越大越好。"""
+    """置换重要性（与 SHAP 对照用），按均值降序；scoring 为负 MAE，越大越好。
+
+    ``n_repeats`` 由 base.yaml ``explain.permutation_repeats`` 传入，不在函数体里写死。
+    """
 
     result = permutation_importance(
         model,
         x,
         np.asarray(y),
-        n_repeats=5,
+        n_repeats=int(n_repeats),
         random_state=seed,
         scoring="neg_mean_absolute_error",
     )

@@ -87,7 +87,11 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _load_or_train_production(cfg: AppConfig, bundle_path: str | None) -> Any:
-    """优先加载模型包；否则用训练集现训生产模型（保证 explain 可独立演示）。"""
+    """优先加载模型包；否则现训生产模型（``production=null`` 时按验证集主指标现场选）。
+
+    这样 `boss explain --index 0` 在没有模型包时也能跑通，且选模规则与 `boss train`
+    完全一致（只看验证集，不碰测试集）。
+    """
 
     if bundle_path:
         from boss.bundle import load_bundle
@@ -96,18 +100,30 @@ def _load_or_train_production(cfg: AppConfig, bundle_path: str | None) -> Any:
     import pandas as pd
 
     from boss.config import resolve_path
+    from boss.evaluation.train import train_production_model
     from boss.features.build import build_features
     from boss.models import build_model
 
     train_path = resolve_path(cfg.paths.train_parquet)
     train_df = pd.read_parquet(train_path)
-    x_train = build_features(train_df)
+    x_train: Any = build_features(train_df)
     y_train = train_df[cfg.label.name].to_numpy()
-    return build_model(
-        cfg.models.production,
-        seed=cfg.seed,
-        params=cfg.models.params.get(cfg.models.production, {}),
-    ).fit(x_train, y_train)
+
+    production = cfg.models.production
+    if production is not None:
+        return build_model(
+            production,
+            seed=cfg.seed,
+            params=cfg.models.params.get(production, {}),
+        ).fit(x_train, y_train)
+
+    val_path = resolve_path(cfg.paths.val_parquet)
+    val_df = pd.read_parquet(val_path)
+    x_val: Any = build_features(val_df)
+    y_val = val_df[cfg.label.name].to_numpy()
+    model, name, reason = train_production_model(x_train, y_train, x_val, y_val, cfg)
+    print(f"[explain] models.production 为空，已按验证集主指标选出 {name}（{reason}）")
+    return model
 
 
 def _run_explain(args: argparse.Namespace) -> int:
@@ -132,7 +148,7 @@ def _run_explain(args: argparse.Namespace) -> int:
             f"缺少训练数据 {train_path}；请先运行 `boss prepare` 生成 data/processed/。"
         )
     train_df = pd.read_parquet(train_path)
-    x_train = build_features(train_df)
+    x_train: Any = build_features(train_df)
 
     background = sample_background(
         x_train, cfg.explain.background_samples, cfg.explain.background_seed
@@ -160,7 +176,7 @@ def _run_explain(args: argparse.Namespace) -> int:
     if not test_path.exists():
         raise ConfigError(f"缺少测试数据 {test_path}；请先运行 `boss prepare`。")
     test_df = pd.read_parquet(test_path)
-    x_test = build_features(test_df)
+    x_test: Any = build_features(test_df)
     if args.index < 0 or args.index >= len(x_test):
         raise ConfigError(f"--index {args.index} 超出范围 [0, {len(x_test)})")
     row = x_test.iloc[[args.index]]
@@ -208,8 +224,11 @@ def _run_predict(args: argparse.Namespace) -> int:
     # 全列按字符串读入、不把空串当 NaN：缺值与类型问题交给 predict 逐字段报错，
     # 而不是被 pandas 悄悄转成 NaN 再用 0 补上。
     frame = pd.read_csv(args.input, dtype=str, keep_default_na=False)
+    records: list[dict[str, Any]] = [
+        {str(k): v for k, v in row.items()} for row in frame.to_dict(orient="records")
+    ]
     try:
-        results = predict_many(bundle, frame.to_dict(orient="records"), explain=bool(args.explain))
+        results = predict_many(bundle, records, explain=bool(args.explain))
     except PredictError as exc:
         field = f"（字段 {exc.field}）" if exc.field else ""
         print(f"[predict] {exc.code}{field}: {exc.message}", file=sys.stderr)

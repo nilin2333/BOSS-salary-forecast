@@ -37,25 +37,33 @@ def _model_kind(name: str, model_entry: dict[str, Any]) -> str:
     return _LEGACY_KIND_MAP.get(name, name)
 
 
-def _round_floats(obj: Any) -> Any:
+def _round_floats(obj: Any, precision: int) -> Any:
     """递归把 float 四舍五入到固定精度，保证序列化后逐位一致。"""
 
     if isinstance(obj, float):
         if obj != obj:  # NaN
             return None
-        return round(obj, _FLOAT_PRECISION)
+        return round(obj, precision)
     if isinstance(obj, dict):
-        return {k: _round_floats(v) for k, v in obj.items()}
+        return {k: _round_floats(v, precision) for k, v in obj.items()}
     if isinstance(obj, list):
-        return [_round_floats(v) for v in obj]
+        return [_round_floats(v, precision) for v in obj]
     return obj
 
 
-def write_eval_json(report: dict[str, Any], reports_dir: Path) -> Path:
+def write_eval_json(
+    report: dict[str, Any], reports_dir: Path, precision: int = _FLOAT_PRECISION
+) -> Path:
     reports_dir.mkdir(parents=True, exist_ok=True)
     path = reports_dir / EVAL_JSON
     path.write_text(
-        json.dumps(_round_floats(report), ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        json.dumps(
+            _round_floats(report, precision),
+            ensure_ascii=False,
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
         encoding="utf-8",
     )
     return path
@@ -70,6 +78,10 @@ def render_eval_md(report: dict[str, Any]) -> str:
     lines.append("")
     lines.append(f"- 主指标：`{primary}`（元/月）；辅指标：{secondary or '无'}")
     lines.append(f"- 决策规则：`{report['decision_rule']}`（直接输出预测月薪上限）")
+    if report.get("production_model"):
+        lines.append(f"- 生产模型：`{report['production_model']}`")
+    if report.get("production_selection"):
+        lines.append(f"- 选择依据：{report['production_selection']}")
     lines.append(f"- 配置指纹：`{report['config_fingerprint'][:16]}…`")
     if report.get("data_fingerprint"):
         lines.append(f"- 数据指纹：`{report['data_fingerprint'][:16]}…`")
@@ -161,26 +173,44 @@ def render_compare_md(report: dict[str, Any]) -> str:
     lines: list[str] = []
     lines.append("# 多模型对比（X1）")
     lines.append("")
-    lines.append("同口径、同切分（70/15/15，seed=42）下训练；回归点预测在测试集上只评估一次。")
+    lines.append(
+        "同口径、同切分（70/15/15）下训练，按**验证集**主指标选出生产模型；"
+        "回归点预测在测试集上只评估一次。"
+    )
+    if report.get("production_selection"):
+        lines.append("")
+        lines.append(f"- 生产模型：`{report['production_model']}`")
+        lines.append(f"- 选择依据：{report['production_selection']}")
     lines.append("")
-    lines.append("| 模型 | 类型 | 测试 MAE（元/月） | 测试 RMSE（元/月） | 测试 R² |")
-    lines.append("|---|---|---:|---:|---:|")
+    lines.append(
+        "| 模型 | 类型 | 验证 MAE（元/月） | 测试 MAE（元/月） | 测试 RMSE（元/月） | 测试 R² |"
+    )
+    lines.append("|---|---|---:|---:|---:|---:|")
+    production = report.get("production_model")
     for name in sorted(report["models"]):
         m = report["models"][name]
+        tag = "（生产）" if name == production else ""
         lines.append(
-            f"| {name} | {_model_kind(name, m)} | {m['test_metrics']['mae']:.2f} | "
+            f"| {name}{tag} | {_model_kind(name, m)} | {m['val_metrics']['mae']:.2f} | "
+            f"{m['test_metrics']['mae']:.2f} | "
             f"{m['test_metrics']['rmse']:.2f} | {m['test_metrics']['r2']:.4f} |"
         )
     lines.append("")
+    lines.append(
+        "> 验证列用于选模型，测试列只作最终汇报 —— 两列都列出来，"
+        "读者能看出有没有「测试集调参」的嫌疑。"
+    )
     return "\n".join(lines) + "\n"
 
 
-def write_reports(report: dict[str, Any], reports_dir: Path) -> dict[str, Path]:
+def write_reports(
+    report: dict[str, Any], reports_dir: Path, precision: int = _FLOAT_PRECISION
+) -> dict[str, Path]:
     """写 eval.json / eval.md / compare.md，返回路径字典。"""
 
     reports_dir = Path(reports_dir)
     paths = {
-        "eval_json": write_eval_json(report, reports_dir),
+        "eval_json": write_eval_json(report, reports_dir, precision=precision),
         "eval_md": reports_dir / EVAL_MD,
         "compare_md": reports_dir / COMPARE_MD,
     }

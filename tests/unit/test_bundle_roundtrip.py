@@ -263,7 +263,11 @@ def test_train_helper_saves_loadable_bundle(tmp_path: Path) -> None:
     pipe = _fitted_pipe()
     snapshot = _metadata()["metrics"]
     snapshot["decision"] = {"rule": "point_estimate"}
-    report: dict[str, Any] = {"models": {cfg.models.production: snapshot}}
+    production = "ridge"
+    report: dict[str, Any] = {
+        "production_model": production,
+        "models": {production: snapshot},
+    }
 
     train_module._save_bundle_best_effort(  # 专测 B 这个调用点的契约（最小版不重构它）
         cfg,
@@ -273,8 +277,8 @@ def test_train_helper_saves_loadable_bundle(tmp_path: Path) -> None:
         "f" * 64,
     )
 
-    bundle = load_bundle(tmp_path / f"bundle-{cfg.models.production}")
-    assert bundle.name == cfg.models.production
+    bundle = load_bundle(tmp_path / f"bundle-{production}")
+    assert bundle.name == production
     assert bundle.metadata.model_kind == "线性"
 
 

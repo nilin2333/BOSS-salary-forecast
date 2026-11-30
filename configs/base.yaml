@@ -53,11 +53,14 @@ clean:
 metrics:
   primary: mae
   secondary: [rmse, r2]
+  # 切片评估的最小样本数：低于它的分组不报指标（避免个位数样本的噪声进报告）
+  slice_min_rows: 30
+  # 报告里浮点统一保留的位数（eval.json / eval.md 同此口径，保证逐位一致）
+  report_float_precision: 6
 
 # 决策规则（ADR 0003）：直接使用回归点预测，不设阈值、不输出概率
 decision:
   rule: point_estimate
-  search: val
 
 # 门禁阈值（D 执行，B 提供指标；初值待首版报告校准，调整须改 ADR）
 gate:
@@ -69,7 +72,11 @@ gate:
 # 并在这里 active 加名字，train 调用方一行不改。
 models:
   active: [dummy, ridge, histgb]
-  production: histgb
+  # production 写名字 = 人工钉死；写 null = 由验证集主指标自动选（不许看测试集）。
+  # 人工钉死的名字若在验证集上不是最优，train 会直接报错，避免报告自相矛盾。
+  production: null
+  # 选择规则：min_val_primary（验证集主指标最小者胜出）
+  selection_rule: min_val_primary
   params:
     dummy:
       strategy: median
@@ -86,6 +93,12 @@ explain:
   # 背景数据只从训练集采样，份数写进报告；不碰测试集
   background_samples: 200
   background_seed: *SEED
+  # 背景按目标分位桶分层采样，桶数在这里，不写死在函数里
+  background_stratify_bins: 5
+  # 置换重要性的重复次数（与 SHAP 对照用）
+  permutation_repeats: 5
+  # SHAP 与置换重要性对照时抽取的样本行数上限
+  global_sample_rows: 300
   # expected_value + Σ贡献 与原始预测值（元/月）的容差
   additivity_tolerance: 1.0e-6
 

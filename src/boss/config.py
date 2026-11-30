@@ -85,13 +85,16 @@ class MetricsCfg(BaseModel):
 
     primary: str
     secondary: list[str]
+    slice_min_rows: int
+    report_float_precision: int
 
 
 class DecisionCfg(BaseModel):
+    """ADR 0003：点预测，不设阈值、不输出概率；不接受历史遗留的 search 键。"""
+
     model_config = ConfigDict(extra="forbid")
 
     rule: str
-    search: str
 
 
 class GateCfg(BaseModel):
@@ -102,10 +105,21 @@ class GateCfg(BaseModel):
 
 
 class ModelsCfg(BaseModel):
+    """X1 插件注册表。
+
+    - ``active``：全部训练并出现在对比表；
+    - ``production``：打进模型包的模型名；``None`` 表示由验证集主指标自动选出
+      （见 ``boss.evaluation.train.select_production``）；
+    - ``selection_rule``：选择规则，目前只允许 ``min_val_primary``（验证集主指标最小）。
+      写错必须报错，不能被静默忽略。
+    - ``params``：按模型名的超参，键名即插件名。
+    """
+
     model_config = ConfigDict(extra="forbid")
 
     active: list[str]
-    production: str
+    production: str | None = None
+    selection_rule: str = "min_val_primary"
     params: dict[str, dict[str, Any]] = {}
 
 
@@ -114,6 +128,9 @@ class ExplainCfg(BaseModel):
 
     background_samples: int
     background_seed: int
+    background_stratify_bins: int
+    permutation_repeats: int
+    global_sample_rows: int
     additivity_tolerance: float = 1e-6
 
 

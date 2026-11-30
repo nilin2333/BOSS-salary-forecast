@@ -33,10 +33,12 @@ def _make(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
     )
     df = df[list(FEATURE_ORDER)]
     y = (
-        (df["is_senior"] == 1)
-        | (df["city"] == "北京")
-        | (df["skill_count"] >= 8)
-    ).astype(int).to_numpy()
+        9000.0
+        + df["is_senior"].to_numpy() * 6000.0
+        + (df["city"] == "北京").to_numpy() * 4000.0
+        + df["skill_count"].to_numpy() * 900.0
+        + g.normal(0.0, 500.0, n)
+    )
     return df, y
 
 
@@ -47,15 +49,17 @@ def test_train_and_evaluate_is_deterministic() -> None:
     x_val, y_val = _make(150, 2)
     x_test, y_test = _make(150, 3)
 
-    results_1, _ = train_and_evaluate(
+    results_1, _pipe1, name_1, reason_1 = train_and_evaluate(
         x_train, y_train, x_val, y_val, x_test, y_test, cfg, source_to_built, slices
     )
-    results_2, _ = train_and_evaluate(
+    results_2, _pipe2, name_2, reason_2 = train_and_evaluate(
         x_train, y_train, x_val, y_val, x_test, y_test, cfg, source_to_built, slices
     )
 
-    # 全部模型的指标、阈值、切片逐位一致
+    # 全部模型的指标、切片、生产模型与选择依据逐位一致
     assert results_1 == results_2
+    assert name_1 == name_2
+    assert reason_1 == reason_2
     # 三个模型（含基线）都出现在结果里
     assert set(results_1) == set(cfg.models.active)
     for name in cfg.models.active:

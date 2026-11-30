@@ -47,24 +47,35 @@ def test_prepare_dispatches_with_config_and_features(
     ]
 
 
-@pytest.mark.parametrize("name", ["train"])
-def test_b_subcommands_are_implemented(name: str) -> None:
-    """train 已由 B 实现：绝不再抛 NotImplementedError。
+def test_train_dispatches_to_run_train(monkeypatch: pytest.MonkeyPatch) -> None:
+    """train 已由 B 实现：分发到 ``run_train``，且测试里不真跑训练。
 
-    无数据时它抛 ConfigError（缺 processed 数据），有数据时正常返回 0；
-    无论哪种都证明已分发到真实逻辑。explain 由 test_explain_additivity 覆盖。
+    M8：单元测试不得依赖本机 ``data/``。这里只验证「参数透传 + 返回值」，
+    真实训练由 ``boss train`` 手工验收，端到端由 ``tests/e2e`` 用合成数据覆盖。
     """
 
-    from boss.config import ConfigError
+    captured: dict[str, object] = {}
 
-    try:
-        code = cli.main([name])
-    except NotImplementedError:
-        pytest.fail(f"{name!r} 仍是骨架（抛出了 NotImplementedError）")
-    except ConfigError:
-        return  # 缺数据是预期的，恰好证明走到了真实实现
-    else:
-        assert code == 0
+    def fake_run_train(**kwargs: object) -> dict[str, object]:
+        captured.update(kwargs)
+        return {}
+
+    monkeypatch.setattr("boss.evaluation.train.run_train", fake_run_train)
+
+    assert cli.main(["train"]) == 0
+    assert captured == {}
+
+    assert cli.main(["train", "--config", "configs/base.yaml"]) == 0
+    assert captured == {"config_path": "configs/base.yaml"}
+
+
+def test_explain_dispatches_without_touching_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """explain 已由 B 实现：分发到 ``_run_explain``；函数层由 test_explain_additivity 覆盖。"""
+
+    monkeypatch.setattr(cli, "_run_explain", lambda args: 7)
+    assert cli.main(["explain", "--index", "0"]) == 7
 
 
 def test_predict_subcommand_is_implemented() -> None:

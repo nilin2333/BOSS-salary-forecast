@@ -34,7 +34,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeRegressor
 
 from boss.features.names import readable_name
-from boss.models.preprocess import FEATURE_ORDER, original_feature_slices
+from boss.features.space import FEATURE_ORDER, original_feature_slices
 
 #: 贡献所在的输出空间（回归 = 预测月薪上限，元/月）
 CONTRIBUTION_UNIT = "cny_per_month"
@@ -83,11 +83,21 @@ def _raw_shap(
     n_features = len(FEATURE_ORDER)
 
     if isinstance(inner, _TREE_ESTIMATORS):
+        # TreeSHAP 精确、无需采样：不传 masker，sag 内部按模型预测路径算
+        # expected_value，加和严格成立（传 masker 会改基准值，反而破坏加和性）。
         explainer = shap.TreeExplainer(inner)
         shap_values = np.asarray(explainer.shap_values(z))
         expected = explainer.expected_value
     elif isinstance(inner, _LINEAR_ESTIMATORS):
-        explainer = shap.LinearExplainer(inner, z_background)
+        # sag 用 Independent masker，max_samples 显式给全量背景行数：
+        # shap 默认上限 100 会悄悄降采样，导致报告写「200 条背景」但实际只用 100 条。
+        linear_masker = shap.maskers.Independent(
+            np.asarray(
+                z_background.toarray() if hasattr(z_background, "toarray") else z_background
+            ),
+            max_samples=int(z_background.shape[0]),
+        )
+        explainer = shap.LinearExplainer(inner, linear_masker)
         shap_values = np.asarray(explainer.shap_values(z))
         expected = explainer.expected_value
     elif isinstance(inner, DummyRegressor):
