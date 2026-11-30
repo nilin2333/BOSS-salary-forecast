@@ -19,9 +19,7 @@ from boss.data.manifest import sha256_file
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 RAW_SOURCE_URL = "https://github.com/poboll/bosszhipin_spider.git"
-RAW_SOURCE_LICENSE = (
-    "以源仓库 LICENSE 为准；许可未确认前，原始数据不得对外分发，也不得提交进 Git"
-)
+RAW_SOURCE_LICENSE = "以源仓库 LICENSE 为准；许可未确认前，原始数据不得对外分发，也不得提交进 Git"
 RAW_DATA_FILENAME = "boss直聘数据.xlsx"
 RAW_DATA_SHA256 = "26387d280015f88509464a8fe2d9c00b66c36089bd87f88b9013c11ee387230d"
 
@@ -49,11 +47,7 @@ def verify_raw_data(path: str | Path, expected_sha256: str = RAW_DATA_SHA256) ->
 
 def provenance(path: str | Path | None = None) -> dict[str, Any]:
     """返回可写进 manifest / README 的来源信息。"""
-    target = (
-        Path(path)
-        if path is not None
-        else REPO_ROOT / "data" / "raw" / RAW_DATA_FILENAME
-    )
+    target = Path(path) if path is not None else REPO_ROOT / "data" / "raw" / RAW_DATA_FILENAME
     return {
         "source_url": RAW_SOURCE_URL,
         "license": RAW_SOURCE_LICENSE,
@@ -64,9 +58,7 @@ def provenance(path: str | Path | None = None) -> dict[str, Any]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="boss fetch", description="校验原始数据来源与 sha256"
-    )
+    parser = argparse.ArgumentParser(prog="boss fetch", description="校验原始数据来源与 sha256")
     parser.add_argument(
         "--file",
         default=str(Path("data") / "raw" / RAW_DATA_FILENAME),

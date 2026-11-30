@@ -1,7 +1,7 @@
 """命令行入口：一条子命令对应项目生命周期里的一个阶段。
 
 骨架由 C 建立；各成员只挂自己那条子命令的实现：
-- A：prepare
+- A：prepare（本文件已接通）
 - B：train / explain（本文件实现）
 - C：predict
 - D：registry / serve
@@ -42,6 +42,16 @@ def build_parser() -> argparse.ArgumentParser:
         parsers[name] = subparsers.add_parser(
             name, help=_HELP[name], description=_HELP[name]
         )
+
+    # ---- A：prepare ----
+    parsers["prepare"].add_argument(
+        "--config",
+        default="configs/base.yaml",
+        help="配置文件路径（只覆盖路径，不改口径）",
+    )
+    parsers["prepare"].add_argument(
+        "--features", default="configs/features.yaml", help="特征清单路径"
+    )
 
     # ---- B：train ----
     parsers["train"].add_argument(
@@ -175,6 +185,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.print_help()
         return 0
 
+    if args.command == "prepare":
+        from boss.data.prepare import main as prepare_main
+
+        return prepare_main(["--config", args.config, "--features", args.features])
+
     if args.command == "train":
         from boss.evaluation.train import run_train
 
@@ -187,7 +202,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "explain":
         return _run_explain(args)
 
-    msg = f"子命令 {args.command!r} 尚未实现；骨架阶段只保证 `boss --help` 可用"
+    msg = f"子命令 {args.command!r} 尚未实现；当前已接通 prepare / train / explain"
     raise NotImplementedError(msg)
 
 

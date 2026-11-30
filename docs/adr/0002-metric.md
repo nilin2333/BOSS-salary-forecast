@@ -9,7 +9,7 @@
 
 ## 决定
 
-1. **主指标 PR-AUC**（`metrics.primary=pr_auc`）。它只在少数类上衡量排序质量，不受大量负例稀释；朴素基线的值恰好等于正例率，解释成本最低。
+1. **主指标 PR-AUC**（`metrics.primary=pr_auc`）。它只在少数类上衡量排序质量，不受大量负例稀释；朴素基线的值恰好等于正例率，解释成本最低。**实现口径固定为 `sklearn.metrics.average_precision_score`**，不用梯形法手算 PR 曲线下面积（两者在随机排序时都约等于正例率，但 average precision 是可复现的单点定义）。
 2. **辅助指标 ROC-AUC + Brier**（`metrics.secondary=[roc_auc, brier]`），另报阈值下的 precision / recall / F1。Brier 用来判断概率是否需要校准，ROC-AUC 用来与常见报告对齐。
 3. **朴素基线**：按训练集正例率随机输出的 `DummyClassifier`，同表报告。它在 PR-AUC 上的期望值等于正例率，**实测约 0.312**——这是模型必须越过的门槛，也是「随机排序」的字面含义。
 4. **决策阈值在验证集上按 F1 最大选取**（`decision.rule=threshold_max_f1`、`decision.search=val`），阈值随模型包保存；测试集只在最终评估时用一次，不参与选阈值。

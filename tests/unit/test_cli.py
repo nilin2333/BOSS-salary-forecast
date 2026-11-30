@@ -1,14 +1,16 @@
-"""cli 冒烟测试：`--help` 可用；未实现的子命令明确报「未实现」，
-已实现的（B：train / explain）能分发到真实逻辑而不是骨架。"""
+"""cli 冒烟测试：`--help` 可用；已实现的子命令能分发到真实逻辑，
+未实现的子命令明确报「未实现」。"""
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 import pytest
 
 from boss import cli
 
-#: 尚未实现的子命令（A：prepare；C：predict；D：registry、serve）
-UNIMPLEMENTED: tuple[str, ...] = ("prepare", "predict", "registry", "serve")
+#: 尚未实现的子命令（C：predict；D：registry、serve）
+UNIMPLEMENTED: tuple[str, ...] = ("predict", "registry", "serve")
 
 
 def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
@@ -24,6 +26,25 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
 def test_unimplemented_subcommands(name: str) -> None:
     with pytest.raises(NotImplementedError):
         cli.main([name])
+
+
+def test_prepare_dispatches_with_config_and_features(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, object] = {}
+
+    def fake_prepare(argv: Sequence[str]) -> int:
+        captured["argv"] = list(argv)
+        return 0
+
+    monkeypatch.setattr("boss.data.prepare.main", fake_prepare)
+    assert cli.main(["prepare", "--config", "configs/base.yaml"]) == 0
+    assert captured["argv"] == [
+        "--config",
+        "configs/base.yaml",
+        "--features",
+        "configs/features.yaml",
+    ]
 
 
 @pytest.mark.parametrize("name", ["train", "explain"])

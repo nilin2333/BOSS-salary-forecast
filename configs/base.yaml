@@ -25,6 +25,7 @@ label:
   parse: range_midpoint
   annual_months: 12
   workdays_per_month: 21.75
+  hours_per_day: 8
   include_bonus: false
 
 # 切分口径（design.md §3.3 / ADR 0001）：无时间字段，按标签分层随机 70/15/15

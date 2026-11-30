@@ -53,6 +53,7 @@ class LabelCfg(BaseModel):
     parse: str
     annual_months: int
     workdays_per_month: float
+    hours_per_day: float
     include_bonus: bool
 
 

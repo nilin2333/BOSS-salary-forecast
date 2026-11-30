@@ -60,9 +60,7 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     """把清洗后的原始字段转成模型输入（无状态、可重复）。"""
     missing = [c for c in REQUIRED_SOURCE_COLUMNS if c not in df.columns]
     if missing:
-        raise SchemaError(
-            f"build_features 缺少原始列 {missing}；实际列 {list(df.columns)}"
-        )
+        raise SchemaError(f"build_features 缺少原始列 {missing}；实际列 {list(df.columns)}")
 
     title = _text(df["职位"])
     features = pd.DataFrame(index=df.index)

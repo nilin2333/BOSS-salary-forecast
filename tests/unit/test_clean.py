@@ -4,12 +4,19 @@ import pandas as pd
 import pytest
 
 from boss.data.clean import (
+    CleanReport,
     clean_jobs,
     dedupe_jobs,
     normalize_education,
     normalize_experience,
     parse_monthly_salary,
 )
+
+ENTITY_KEYS = ["公司名称", "职位", "地区"]
+
+
+def _parse(text: object) -> float:
+    return parse_monthly_salary(text, annual_months=12, workdays_per_month=21.75, hours_per_day=8)
 
 
 @pytest.mark.parametrize(
@@ -23,12 +30,18 @@ from boss.data.clean import (
     ],
 )
 def test_parse_monthly_salary(text: str, expected: float) -> None:
-    assert parse_monthly_salary(text) == pytest.approx(expected)
+    assert _parse(text) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("text", ["面议", "", None, "薪资面议"])
 def test_parse_monthly_salary_unparsed(text: object) -> None:
-    assert pd.isna(parse_monthly_salary(text))
+    assert pd.isna(_parse(text))
+
+
+def test_parse_uses_configured_hours_per_day() -> None:
+    assert parse_monthly_salary(
+        "10-20元/时", annual_months=12, workdays_per_month=20, hours_per_day=10
+    ) == pytest.approx(15 * 20 * 10)
 
 
 def test_normalize_education() -> None:
@@ -150,12 +163,25 @@ def _raw_frame() -> pd.DataFrame:
 
 
 def test_dedupe_jobs_keeps_one_per_entity() -> None:
-    deduped = dedupe_jobs(_raw_frame(), entity_keys=["公司名称", "职位", "地区"])
+    deduped = dedupe_jobs(_raw_frame(), entity_keys=ENTITY_KEYS, keep="first")
     assert len(deduped) == 5
 
 
+def _clean(frame: pd.DataFrame, **overrides: object) -> tuple[pd.DataFrame, CleanReport]:
+    params: dict[str, object] = {
+        "salary_threshold_cny": 15000,
+        "entity_keys": ENTITY_KEYS,
+        "dedup_keep": "first",
+        "annual_months": 12,
+        "workdays_per_month": 21.75,
+        "hours_per_day": 8,
+    }
+    params.update(overrides)
+    return clean_jobs(frame, **params)  # type: ignore[arg-type]
+
+
 def test_clean_jobs_rules_and_label() -> None:
-    cleaned, report = clean_jobs(_raw_frame(), salary_threshold_cny=15000)
+    cleaned, report = _clean(_raw_frame())
 
     # R2 去重删 1 行，R3 删 1 行
     assert len(cleaned) == 4
@@ -178,9 +204,21 @@ def test_clean_jobs_rules_and_label() -> None:
 
     rules = {rule.rule_id: rule for rule in report.rules}
     assert rules["R2"].affected_rows == 1
+    assert "保留首条" in rules["R2"].action
     assert rules["R3"].affected_rows == 1
     assert rules["R5"].affected_rows == 1
     assert rules["R6"].affected_rows == 1
+
+
+def test_clean_jobs_logs_last_kept_when_configured() -> None:
+    _, report = _clean(_raw_frame(), dedup_keep="last")
+    rules = {rule.rule_id: rule for rule in report.rules}
+    assert "保留末条" in rules["R2"].action
+
+
+def test_clean_jobs_rejects_unknown_dedup_keep() -> None:
+    with pytest.raises(ValueError, match="first/last"):
+        _clean(_raw_frame(), dedup_keep="newest")
 
 
 def test_clean_jobs_threshold_boundary() -> None:
@@ -199,5 +237,5 @@ def test_clean_jobs_threshold_boundary() -> None:
             "source_sheet": ["后端开发", "后端开发"],
         }
     )
-    cleaned, _ = clean_jobs(frame, salary_threshold_cny=15000)
+    cleaned, _ = _clean(frame)
     assert cleaned["high_salary"].tolist() == [1, 0]
