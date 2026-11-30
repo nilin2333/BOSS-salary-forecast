@@ -1,7 +1,7 @@
 # 规格卡：推理页面（D｜`services/web`）
 
-> 负责人：D　阶段：P0 定稿（Day1 上午，先写卡再写码），实现 P3–P5（Day3 骨架 / Day5 四态收尾）
-> 实现：[services/web/index.html](../../services/web/index.html)、[services/web/app.js](../../services/web/app.js)、[services/web/styles.css](../../services/web/styles.css)；由 [service/main.py](../../src/boss/service/main.py) 以静态文件挂在 `/`
+> 负责人：D　阶段：P0 定稿（Day1 上午）；Day2 完成静态骨架与 mock 链路；Day3 接 FastAPI；Day5 四态收尾
+> 实现：[services/web/index.html](../../services/web/index.html)、[services/web/app.js](../../services/web/app.js)、[services/web/styles.css](../../services/web/styles.css)、[services/web/mock/](../../services/web/mock/)；由 [service/main.py](../../src/boss/service/main.py) 以静态文件挂在 `/`
 > 上游契约：[serve.md](serve.md)（`/schema`、`/predict`、`/predict/batch`、`/health`、错误码表）
 
 ## 目标
@@ -44,6 +44,26 @@
 
 - 宽度 ≥ 960px 双栏；窄屏单栏纵向排列。只看结构与状态，不引 UI 框架。
 - 顶部状态条常驻：已加载时显示 `champion`（来自 `/health`）；离线/错误时显示原因与「重试」。
+
+## Day2 骨架与 mock 链路（当前实现）
+
+服务端要 Day3 才接上，页面先用 `services/web/mock/` 的静态夹具跑通「生成控件 → 提交 → 结果/错误」：
+
+```powershell
+uv run python -m http.server 8123 --directory services/web
+# 浏览器打开 http://127.0.0.1:8123/?mock=1
+```
+
+| 模式 | URL 参数 | 行为 |
+|---|---|---|
+| 正常 | `?mock=1` | `/schema`、`/health`、`/predict` 读 `mock/*.json`，展示预测与 Top-5 贡献 |
+| 校验失败 | `?mock=error` | 提交返回 422 `validation_error`，横幅 + 「城市」下拉框高亮 |
+| 服务连不上 | `?mock=offline` | 提交抛网络错误，进入连不上态并给「重试」 |
+| 模型不可用 | `?mock=unavailable` | `/health` 返回 503 `bundle_unavailable` |
+
+- 不带 `?mock` 时走真实接口，路径与 [serve.md](serve.md) 完全一致；Day3 FastAPI 挂上后 `app.js` 不用改。
+- `mock/schema.json` 是演示夹具，仅为 Day2 能在无服务时验证页面；字段真相仍是 `features.yaml`，两者不一致时以 `features.yaml` 为准，Day3 起以真实 `/schema` 响应为准。
+- 页面内置「填入示例」按钮：下拉框取 `allowed` 的第一项，文本框填通用示例值，不写死任何字段名。
 
 ## 控件生成规则（唯一来源 `/schema`）
 

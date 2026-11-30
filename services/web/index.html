@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BOSS 直聘月薪预测</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>BOSS 直聘月薪预测</h1>
+      <p class="subtitle">输入岗位信息，预测薪资区间最高月薪，并给出各特征贡献（元/月）</p>
+    </div>
+    <div class="status" id="status-bar" role="status" aria-live="polite">
+      <span class="dot loading" id="status-dot"></span>
+      <span id="status-text">正在加载表单…</span>
+      <button type="button" class="ghost" id="retry-btn" hidden>重试</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" role="alert" hidden></div>
+
+  <main class="layout">
+    <section class="panel" aria-labelledby="form-title">
+      <h2 id="form-title">岗位信息</h2>
+      <form id="predict-form" novalidate>
+        <div class="fields" id="fields"></div>
+        <div class="actions">
+          <button type="submit" id="submit-btn" disabled>预测</button>
+          <button type="button" class="ghost" id="fill-demo-btn" disabled>填入示例</button>
+          <button type="reset" class="ghost" id="reset-btn">重置</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="result-title">
+      <h2 id="result-title">预测结果</h2>
+      <div class="empty" id="result-empty">填写左侧字段后提交，结果会显示在这里。</div>
+      <div id="result-body" hidden>
+        <div class="prediction">
+          <span class="prediction-value" id="prediction-value">—</span>
+          <span class="prediction-unit" id="prediction-unit">元/月</span>
+        </div>
+        <p class="prediction-target" id="prediction-target"></p>
+        <div class="explain-head">基准值 <strong id="expected-value">—</strong></div>
+        <div class="contributions" id="contributions"></div>
+        <p class="footnote">解释为模型内部分摊（SHAP），单位为元/月，不代表因果关系。</p>
+      </div>
+    </section>
+  </main>
+
+  <section class="panel batch" aria-labelledby="batch-title">
+    <h2 id="batch-title">批量预测</h2>
+    <p class="hint">
+      粘贴 JSON 数组，每个元素是一条岗位对象；上限 <span id="batch-limit">—</span> 条。
+      批量结果不含逐条解释，需要解释请用上方单条表单。
+    </p>
+    <textarea id="batch-input" rows="6" spellcheck="false" placeholder='[ {"字段": "值"}, {"字段": "值"} ]'></textarea>
+    <div class="actions">
+      <button type="button" id="batch-submit" disabled>批量预测</button>
+      <button type="button" class="ghost" id="batch-clear">清空</button>
+    </div>
+    <div class="empty" id="batch-empty">尚未提交批量请求。</div>
+    <div id="batch-result" hidden>
+      <table>
+        <thead>
+          <tr><th>序号</th><th>预测月薪</th><th>单位</th><th>决策规则</th></tr>
+        </thead>
+        <tbody id="batch-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

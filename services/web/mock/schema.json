@@ -1,0 +1,79 @@
+{
+  "target": {"name": "monthly_salary_max", "unit": "cny_per_month"},
+  "model_version": "mock-v0",
+  "batch_limit": 1000,
+  "fields": [
+    {
+      "name": "职位",
+      "label": "职位名称",
+      "dtype": "string",
+      "required": true,
+      "widget": "text",
+      "allowed": null,
+      "help": "自由文本；派生 title_len / is_senior / is_architect / is_intern / is_urgent"
+    },
+    {
+      "name": "地区",
+      "label": "城市",
+      "dtype": "categorical",
+      "required": true,
+      "widget": "select",
+      "allowed": ["北京", "上海", "广州", "杭州", "成都", "南京", "武汉", "西安", "苏州", "天津", "重庆", "长沙", "郑州", "青岛", "合肥", "厦门", "福州", "昆明"],
+      "help": "18 个城市；既是强特征也是切片维度"
+    },
+    {
+      "name": "公司类型",
+      "label": "公司类型",
+      "dtype": "categorical",
+      "required": true,
+      "widget": "text",
+      "allowed": null,
+      "help": "开放集合；未见取值由 OneHotEncoder(handle_unknown=\"ignore\") 忽略"
+    },
+    {
+      "name": "公司规模",
+      "label": "公司规模",
+      "dtype": "categorical",
+      "required": true,
+      "widget": "select",
+      "allowed": ["0-20", "20-99", "100-499", "500-999", "1000-9999", "10000以上"],
+      "help": "有序分档；不做数值化，避免假设档位间距相等"
+    },
+    {
+      "name": "工作经验",
+      "label": "工作经验",
+      "dtype": "categorical",
+      "required": true,
+      "widget": "select",
+      "allowed": ["实习", "应届/1年内", "1-3年", "3-5年", "5-10年", "10年以上", "经验不限", "未知"],
+      "help": "清洗阶段已归一：N天/周→实习；在校/应届等→应届/1年内；无法匹配→未知"
+    },
+    {
+      "name": "学历要求",
+      "label": "学历要求",
+      "dtype": "categorical",
+      "required": true,
+      "widget": "select",
+      "allowed": ["初中及以下", "高中", "中专/中技", "大专", "本科", "硕士", "博士", "学历不限", "未知"],
+      "help": "原始数据里「N个月」是采集串列，清洗阶段已归一为「未知」；不删样本"
+    },
+    {
+      "name": "技能要求",
+      "label": "技能要求",
+      "dtype": "string",
+      "required": true,
+      "widget": "text",
+      "allowed": null,
+      "help": "空格分隔的技能标签；值可为空"
+    },
+    {
+      "name": "福利",
+      "label": "福利",
+      "dtype": "string",
+      "required": true,
+      "widget": "text",
+      "allowed": null,
+      "help": "中文逗号分隔的福利项；缺失记 0 项"
+    }
+  ]
+}
