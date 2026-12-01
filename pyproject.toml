@@ -1,7 +1,7 @@
 [project]
 name = "boss"
 version = "0.1.0"
-description = "BOSS 直聘薪资预测：从岗位描述预测月薪中位数，并给出可解释的决策"
+description = "BOSS 直聘薪资预测：从岗位描述预测月薪最高值，并给出可解释的决策"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -234,20 +234,49 @@ def _run_explain(args: argparse.Namespace) -> int:
     return 0
 
 
+def _default_bundle_dir(cfg: AppConfig) -> str:
+    """定位默认模型包目录：``models/bundle-<production>``。
+
+    ``models.production`` 写死时直接用；为 null（验证集自动选模）时读
+    ``reports/eval.json`` 里记录的 ``production_model``，与 ``boss train`` 的选择结论同口径。
+    """
+
+    from boss.bundle import BundleError
+    from boss.config import resolve_path
+
+    production = cfg.models.production
+    if production is None:
+        report_path = resolve_path(cfg.paths.reports_dir) / "eval.json"
+        if not report_path.is_file():
+            raise BundleError(
+                f"未找到评估报告 {report_path}，无法确定生产模型；"
+                "请先运行 `uv run boss train`，或用 --bundle 指定模型包目录"
+            )
+        try:
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise BundleError(f"评估报告 {report_path} 读不出合法 JSON：{exc}") from exc
+        production = report.get("production_model") if isinstance(report, dict) else None
+        if not isinstance(production, str) or not production:
+            raise BundleError(
+                f"评估报告 {report_path} 缺少 production_model；"
+                "请重新运行 `uv run boss train`，或用 --bundle 指定模型包目录"
+            )
+    return str(resolve_path(cfg.paths.models_dir) / f"bundle-{production}")
+
+
 def _run_predict(args: argparse.Namespace) -> int:
     """C：加载模型包 → 逐条校验 → 预测（可选解释），结果以 JSON 打到 stdout。"""
 
     import pandas as pd
 
     from boss.bundle import BundleError, load_bundle
-    from boss.config import load_config, resolve_path
+    from boss.config import load_config
     from boss.predict import PredictError, predict_many
 
     cfg = load_config()
-    bundle_dir = args.bundle or str(
-        resolve_path(cfg.paths.models_dir) / f"bundle-{cfg.models.production}"
-    )
     try:
+        bundle_dir = args.bundle or _default_bundle_dir(cfg)
         bundle = load_bundle(bundle_dir)
     except BundleError as exc:
         print(f"[predict] 模型包不可用：{exc}", file=sys.stderr)

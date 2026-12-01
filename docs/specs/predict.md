@@ -96,6 +96,8 @@ uv run pytest tests/unit/test_predict_validation.py -q
 ```powershell
 uv run boss predict --input samples.csv        # 每行一条预测，JSON 打到 stdout
 uv run boss predict --input samples.csv --explain   # 同时给逐特征贡献（较慢）
+# 不传 --bundle 时的默认包：models.production 有值用它；为 null（验证集自动选模）时
+# 读 reports/eval.json 的 production_model，定位 models/bundle-<name>/（须先 boss train）
 # 删掉 samples.csv 的一列再跑：stderr 出现「missing_field（字段 地区）」这类信息，退出码 2
 # samples.csv 的列名 = features.yaml 的 input_fields（8 个中文列名），没有现成文件时从 data/raw 导出
 ```

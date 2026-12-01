@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 from types import SimpleNamespace
@@ -10,7 +11,8 @@ from typing import Any
 import pytest
 
 from boss import cli
-from boss.config import load_config
+from boss.bundle import BundleError
+from boss.config import AppConfig, load_config
 
 
 def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
@@ -121,8 +123,41 @@ def test_explain_dispatches_without_touching_data(
     assert cli.main(["explain", "--index", "0"]) == 7
 
 
-def test_predict_subcommand_is_implemented() -> None:
-    """C 的 predict 已接通：分发到真实逻辑（无模型包时报 BundleError，不是 NotImplemented）。"""
+def test_predict_subcommand_is_implemented(monkeypatch: pytest.MonkeyPatch) -> None:
+    """C 的 predict 已接通：分发到真实逻辑，而不是抛 NotImplementedError。"""
 
-    # 没有 models/bundle-histgb 时应返回 2 并打印「模型包不可用」，而不是抛 NotImplementedError
-    assert cli.main(["predict", "--input", "samples.csv"]) == 2
+    monkeypatch.setattr(cli, "_run_predict", lambda args: 3)
+    assert cli.main(["predict", "--input", "samples.csv"]) == 3
+
+
+def _cfg_with_tmp_paths(tmp_path: Path) -> AppConfig:
+    """把 models_dir / reports_dir 指到临时目录，避免测试碰真实产物。"""
+
+    base = load_config()
+    paths = base.paths.model_copy(
+        update={
+            "models_dir": str(tmp_path / "models"),
+            "reports_dir": str(tmp_path / "reports"),
+        }
+    )
+    return base.model_copy(update={"paths": paths})
+
+
+def test_default_bundle_dir_reads_production_from_eval(tmp_path: Path) -> None:
+    """models.production 为 null 时，默认包路径取 reports/eval.json 的 production_model。"""
+
+    cfg = _cfg_with_tmp_paths(tmp_path)
+    reports = tmp_path / "reports"
+    reports.mkdir()
+    (reports / "eval.json").write_text(json.dumps({"production_model": "histgb"}), encoding="utf-8")
+
+    assert cli._default_bundle_dir(cfg) == str(tmp_path / "models" / "bundle-histgb")
+
+
+def test_default_bundle_dir_requires_report(tmp_path: Path) -> None:
+    """没有评估报告时不猜模型名，提示先 train 或用 --bundle。"""
+
+    cfg = _cfg_with_tmp_paths(tmp_path)
+
+    with pytest.raises(BundleError, match="boss train"):
+        cli._default_bundle_dir(cfg)
