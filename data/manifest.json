@@ -130,7 +130,7 @@
   ],
   "provenance": {
     "filename": "boss直聘数据.xlsx",
-    "license": "以源仓库 LICENSE 为准；许可未确认前，原始数据不得对外分发，也不得提交进 Git",
+    "license": "仅课程学习使用，不对外分发；原始数据不提交进 Git",
     "path": "data/raw/boss直聘数据.xlsx",
     "sha256": "26387d280015f88509464a8fe2d9c00b66c36089bd87f88b9013c11ee387230d",
     "source_url": "https://github.com/poboll/bosszhipin_spider.git"

@@ -19,7 +19,7 @@ from boss.data.manifest import sha256_file
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 RAW_SOURCE_URL = "https://github.com/poboll/bosszhipin_spider.git"
-RAW_SOURCE_LICENSE = "以源仓库 LICENSE 为准；许可未确认前，原始数据不得对外分发，也不得提交进 Git"
+RAW_SOURCE_LICENSE = "仅课程学习使用，不对外分发；原始数据不提交进 Git"
 RAW_DATA_FILENAME = "boss直聘数据.xlsx"
 RAW_DATA_SHA256 = "26387d280015f88509464a8fe2d9c00b66c36089bd87f88b9013c11ee387230d"
 

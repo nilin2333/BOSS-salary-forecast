@@ -122,7 +122,7 @@ def _read_background(root: Path, meta: BundleMetadata) -> tuple[Any, bytes]:
     payload = path.read_bytes()
     try:
         frame = pd.read_parquet(io.BytesIO(payload))
-    except Exception as exc:  # noqa: BLE001 - 解析失败原因很多，统一转成 BundleError
+    except (ValueError, OSError, TypeError, ImportError, MemoryError) as exc:
         raise BundleError(f"背景数据 {path.name} 不是合法 parquet：{exc}") from exc
     if list(frame.columns) != list(meta.features):
         raise BundleError(

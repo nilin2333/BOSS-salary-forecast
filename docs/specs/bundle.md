@@ -32,7 +32,7 @@ models/bundle-<production>/          # 例：models/bundle-histgb/
 |---|---|---|---|
 | `schema_version` | str | 常量 `"1.0"` | 包格式版本；主版本不是 1 拒绝加载 |
 | `bundle_id` | str(64 hex) | `save` 计算 | 模型字节 + 元数据的 sha256；加载时重算，不符即视为被改写 |
-| `version` | str | 默认 `"unversioned"` | 注册表给版本号时填 `v1`；未注册时 `unversioned` |
+| `version` | str | `train` 写 `<模型名>-<配置指纹前8位>-<数据指纹前8位>` | 通用 `save_bundle` 默认 `unversioned`；注册表另有 `v1` 等版本号 |
 | `model_name` | str | `base.yaml` 的 `models.production` | `/health`、审计里的模型名 |
 | `model_kind` | str \| null | 报告里的 `kind` | 展示用（「树模型」等），不参与核对 |
 | `features` | list[str] | `features.build.MODEL_COLUMNS` | 有序模型列清单；与 `features.yaml` 的 `model_features` **名称/顺序/数量**逐列比对 |

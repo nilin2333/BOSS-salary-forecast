@@ -432,6 +432,8 @@ def _save_bundle_best_effort(
 
     production_name = report.get("production_model")
     out_dir = resolve_path(cfg.paths.models_dir) / f"bundle-{production_name}"
+    data_token = data_fp.split("|", 1)[0][:8] or "unknown"
+    version = f"{production_name}-{config_fp[:8]}-{data_token}"
     metadata = {
         "model_name": production_name,
         "features": list(FEATURE_ORDER),
@@ -442,7 +444,7 @@ def _save_bundle_best_effort(
         "config_fingerprint": config_fp,
         "data_fingerprint": data_fp,
     }
-    save_bundle(pipe, metadata, str(out_dir), background=background)
+    save_bundle(pipe, metadata, str(out_dir), version=version, background=background)
     print(f"[bundle] 已保存生产模型包到 {out_dir}")
 
 

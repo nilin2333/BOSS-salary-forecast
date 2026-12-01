@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -162,7 +163,7 @@ def _write_configs(tmp_path: Path, *, leaky: bool = False) -> tuple[Path, Path]:
 
 def _run_prepare(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, leaky: bool = False
-) -> dict[str, object]:
+) -> dict[str, Any]:
     raw = _raw_frame()
     monkeypatch.setattr(prepare_module, "read_raw_data", lambda _: raw)
     monkeypatch.setattr(prepare_module, "verify_raw_data", lambda _: "0" * 64)
@@ -184,15 +185,15 @@ def test_prepare_writes_splits_manifest_and_log(
 
     for name in ("train", "val", "test"):
         assert (tmp_path / "processed" / f"{name}.parquet").exists()
-        assert manifest["splits"][name]["rows"] > 0  # type: ignore[index]
-        assert manifest["splits"][name]["target_mean"] > 0  # type: ignore[index]
+        assert manifest["splits"][name]["rows"] > 0
+        assert manifest["splits"][name]["target_mean"] > 0
     assert (tmp_path / "manifest.json").exists()
     assert (tmp_path / "processed" / "cleaning_log.json").exists()
 
     assert manifest["model_features"] == [name for name, *_ in LABEL_FEATURES]
-    assert manifest["label"]["name"] == "monthly_salary_max"  # type: ignore[index]
-    assert manifest["provenance"]["sha256"]  # type: ignore[index]
-    assert [r["rule_id"] for r in manifest["cleaning"]["rules"]][-1] == "R10"  # type: ignore[index]
+    assert manifest["label"]["name"] == "monthly_salary_max"
+    assert manifest["provenance"]["sha256"]
+    assert [r["rule_id"] for r in manifest["cleaning"]["rules"]][-1] == "R10"
 
     # 切分文件里只有回归目标，没有二分类标签
     for name in ("train", "val", "test"):
@@ -213,8 +214,8 @@ def test_prepare_is_byte_identical_on_second_run(
     assert manifest_path.read_bytes() == first
     for name in ("train", "val", "test"):
         assert (
-            first_manifest["splits"][name]["target_mean"]  # type: ignore[index]
-            == second_manifest["splits"][name]["target_mean"]  # type: ignore[index]
+            first_manifest["splits"][name]["target_mean"]
+            == second_manifest["splits"][name]["target_mean"]
         )
 
 

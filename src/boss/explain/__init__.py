@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from . import _backend as _backend
 from .background import sample_background
 from .global_ import global_importance, permutation_importance_df, plot_beeswarm
 from .local import explain_one, verify_additivity

@@ -83,7 +83,7 @@ def load_startup_bundle(
         bundle=bundle,
         source=source,
         champion=champion,
-        version=version,
+        version=version or bundle.version,
     )
 
 
@@ -93,7 +93,7 @@ def _resolve_source(
     """返回 (包目录, source, champion, version)；找不到来源时指出下一步命令。"""
 
     if explicit_path is not None:
-        return Path(explicit_path), "explicit", None, "unversioned"
+        return Path(explicit_path), "explicit", None, ""
 
     root = registry_root(cfg)
     alias_path = root / ALIASES_FILENAME
@@ -118,4 +118,4 @@ def _resolve_source(
             "或用 --bundle 指定目录"
         )
     bundle_dir = resolve_path(cfg.paths.models_dir) / f"bundle-{production}"
-    return bundle_dir, "bundle", None, "unversioned"
+    return bundle_dir, "bundle", None, ""

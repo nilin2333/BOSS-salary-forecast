@@ -9,19 +9,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import matplotlib
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import shap
+from sklearn.inspection import permutation_importance
+from sklearn.pipeline import Pipeline
 
-matplotlib.use("Agg")  # 无头环境（CI）出图，不弹窗
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import pandas as pd  # noqa: E402
-import shap  # noqa: E402
-from sklearn.inspection import permutation_importance  # noqa: E402
-from sklearn.pipeline import Pipeline  # noqa: E402
+from boss.features.names import readable_name
 
-from boss.features.names import readable_name  # noqa: E402
-
-from .local import _raw_shap  # noqa: E402
+from .local import _raw_shap
 
 
 def global_importance(

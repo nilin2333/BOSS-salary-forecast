@@ -1,5 +1,7 @@
 """A：切分规则单测（合成数据，不读真实 data/）。"""
 
+from typing import Any
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -28,7 +30,7 @@ def _frame(n: int = 1000) -> pd.DataFrame:
 
 
 def _split(frame: pd.DataFrame, **overrides: object) -> dict[str, pd.DataFrame]:
-    params: dict[str, object] = {
+    params: dict[str, Any] = {
         "train_ratio": 0.70,
         "val_ratio": 0.15,
         "test_ratio": 0.15,
@@ -41,7 +43,7 @@ def _split(frame: pd.DataFrame, **overrides: object) -> dict[str, pd.DataFrame]:
         "max_attempts": 64,
     }
     params.update(overrides)
-    return split_dataset(frame, **params)  # type: ignore[arg-type]
+    return split_dataset(frame, **params)
 
 
 def test_split_sizes_and_target_mean_tolerance() -> None:

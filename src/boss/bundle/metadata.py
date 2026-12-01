@@ -88,6 +88,7 @@ class BundleMetadata(BaseModel):
 
     schema_version: str = BUNDLE_SCHEMA_VERSION
     bundle_id: str = ""
+    # 构建版本；train 写 <模型名>-<配置指纹前8位>-<数据指纹前8位>，注册表另有 vN
     version: str = "unversioned"
     model_name: str
     model_kind: str | None = None

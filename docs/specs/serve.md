@@ -107,7 +107,7 @@ predict_many(loaded, records: list[dict], *, explain: bool = False) -> list[dict
 [serve] loaded bundle=histgb/v1 source=registry config_fp=<64位> data_fp=<64位> champion=histgb/v1
 ```
 
-`--bundle` 直载时 `bundle=histgb/unversioned source=explicit champion=null`；走第 3 条回退时 `source=bundle`。
+`--bundle` 直载时 `bundle=histgb/histgb-<配置指纹8位>-<数据指纹8位> source=explicit champion=null`；走第 3 条回退时 `source=bundle`。
 `/health` 的 `model.source` 取同一枚举：`registry` / `explicit` / `bundle`。
 
 ## 接口规格（4 个）
@@ -206,7 +206,7 @@ predict_many(loaded, records: list[dict], *, explain: bool = False) -> list[dict
 
 - `prediction.value` 是浮点元/月，不裁剪到 `label.valid_min_cny..label.valid_max_cny`、不取整（与 `boss explain` 同一个原始输出；展示层自己格式化）。
 - `explanation.expected_value + Σ contributions.value` 必须等于 `prediction.value`（容差取 `explain.additivity_tolerance`，这是服务侧一条可测的加和不变量）。
-- `model.version`：champion 来源时为注册表版本；`--bundle` 直载时为 `unversioned`。
+- `model.version`：champion 来源时为注册表版本；`--bundle` 直载或自动找包时为包内 `metadata.version`（旧包无版本时 `unversioned`）。
 
 ### POST `/predict/batch`（批量，不含解释）
 

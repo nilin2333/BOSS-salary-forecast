@@ -11,7 +11,7 @@ from __future__ import annotations
 import importlib
 import pkgutil
 
-from .registry import available_models, build_model, get_model, model_kind  # noqa: F401
+from .registry import available_models, build_model, get_model, model_kind
 
 _LOADED = False
 

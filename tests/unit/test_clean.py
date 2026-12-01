@@ -1,5 +1,7 @@
 """A：清洗规则与标签口径单测（合成数据，不读真实 data/）。"""
 
+from typing import Any
+
 import pandas as pd
 import pytest
 
@@ -175,7 +177,7 @@ def test_dedupe_jobs_keeps_one_per_entity() -> None:
 
 
 def _clean(frame: pd.DataFrame, **overrides: object) -> tuple[pd.DataFrame, CleanReport]:
-    params: dict[str, object] = {
+    params: dict[str, Any] = {
         "target_col": "monthly_salary_max",
         "entity_keys": ENTITY_KEYS,
         "dedup_keep": "first",
@@ -184,7 +186,7 @@ def _clean(frame: pd.DataFrame, **overrides: object) -> tuple[pd.DataFrame, Clea
         "hours_per_day": 8,
     }
     params.update(overrides)
-    return clean_jobs(frame, **params)  # type: ignore[arg-type]
+    return clean_jobs(frame, **params)
 
 
 def test_clean_jobs_rules_and_label() -> None:

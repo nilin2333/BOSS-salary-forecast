@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -84,7 +84,7 @@ def _fit(raw: pd.DataFrame) -> Any:
     return pipe.fit(features, y)
 
 
-def _record() -> dict[str, str]:
+def _record() -> dict[str, Any]:
     return {
         "职位": "高级算法工程师",
         "地区": "北京",
@@ -184,7 +184,7 @@ def test_banned_field_is_rejected_with_reason(bundle: Bundle) -> None:
 
 def test_wrong_type_names_the_column(bundle: Bundle) -> None:
     record = _record()
-    record["地区"] = 123  # type: ignore[assignment]  # 故意给错类型
+    record["地区"] = 123  # 故意给错类型
 
     with pytest.raises(PredictError) as excinfo:
         predict_one(bundle, record)
@@ -265,6 +265,6 @@ def test_input_contract_matches_training_schema() -> None:
 
 def test_record_must_be_a_mapping(bundle: Bundle) -> None:
     with pytest.raises(PredictError) as excinfo:
-        predict_one(bundle, ["北京"])  # type: ignore[arg-type]  # 故意传错类型
+        predict_one(bundle, cast(Any, ["北京"]))  # 故意传错类型
 
     assert excinfo.value.code == "invalid_input"
