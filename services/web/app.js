@@ -13,6 +13,17 @@ const state = { schema: null, health: null, ready: false, busy: false };
 
 const $ = (id) => document.getElementById(id);
 
+const DEMO_VALUES = {
+  职位: "Python后端开发工程师",
+  地区: "杭州",
+  公司类型: "互联网",
+  公司规模: "1000-9999",
+  工作经验: "3-5年",
+  学历要求: "本科",
+  技能要求: "Python, Go, MySQL, Redis",
+  福利: "五险一金, 年终奖, 带薪年假",
+};
+
 document.addEventListener("DOMContentLoaded", () => {
   bindEvents();
   init();
@@ -151,10 +162,12 @@ function restoreValues(values) {
 
 function fillDemo() {
   document.querySelectorAll("[data-field]").forEach((control) => {
+    const demo = DEMO_VALUES[control.dataset.field];
     if (control.tagName === "SELECT") {
-      control.selectedIndex = control.options.length > 1 ? 1 : 0;
-    } else if (!control.value) {
-      control.value = `示例${control.dataset.label || "值"}`;
+      const exists = Array.from(control.options).some((option) => option.value === demo);
+      control.value = exists ? demo : control.options.length > 1 ? control.options[1].value : "";
+    } else {
+      control.value = demo ?? `示例${control.dataset.label || "值"}`;
     }
     clearInvalid(control);
   });
