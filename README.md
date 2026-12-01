@@ -38,37 +38,152 @@
 > 许可：以源仓库 LICENSE 为准；许可未确认前，原始数据不得对外分发。来源与指纹同时记录在
 > `data/manifest.json` 的 `provenance`，指纹不符时 `prepare` 前的 `fetch` 会直接报错。
 
-## 快速开始
+## 部署步骤
+
+以下命令都在仓库根目录执行。本项目是纯 Python 进程，不需要 GPU、数据库或 Docker；
+Windows 用 PowerShell，Linux/macOS 换成同义命令即可。
+
+### 1. 安装依赖
 
 ```bash
-uv sync                      # 建 .venv 并安装依赖（含 dev 组）
-uv run boss --help           # 命令行入口
-uv run python scripts/ci.py  # 本地质量门：ruff → mypy → import-linter → pytest
+uv sync        # 按 uv.lock 建 .venv（含 dev 组），并把本项目以可编辑模式装进去
+uv run boss --help
 ```
 
-从原始数据到评估报告：
+预期：退出码 0，列出 `prepare`、`train`、`explain`、`predict`、`registry`、`serve` 六条子命令。
+
+### 2. 放置原始数据
+
+按「数据获取」把 `boss直聘数据.xlsx` 放到 `data/raw/`，然后校验来源与指纹：
 
 ```bash
-uv run boss prepare          # 清洗 + 切分 + manifest；产出 data/processed/*.parquet
-uv run boss train            # 训练 dummy/ridge/histgb；产出 reports/eval.json、eval.md、compare.md、模型包
-uv run boss explain --index 0  # 单条预测的基准值 + 各特征贡献（元/月）
-uv run boss predict --input samples.csv            # 用模型包预测 + 决策（JSON）
-uv run boss predict --input samples.csv --explain  # 再加逐特征贡献（较慢）
+uv run python -m boss.data.fetch
 ```
 
-`samples.csv` 的列名就是 `configs/features.yaml` 里 `input_fields` 的 8 个中文列名；
-删掉其中一列再跑，命令会退出码 2 并指出缺的是哪一列（这就是 M7 的验收动作）。
+预期：打印来源、许可与 `sha256=26387d28…（校验通过）`；文件缺失或指纹不符时退出码非 0，
+并给出实际指纹。
 
-预期：`prepare` 打印 R1–R10，train/val/test = 6401/1372/1372；`train` 的主指标 `mae`
-在 `reports/eval.json` 中，生产模型默认 `histgb`，并在 `models/bundle-histgb/` 下写出模型包
-（`model.joblib` + `metadata.json` + `background.parquet`，缺文件/特征清单不符/依赖不符/指纹不符都拒绝加载）；
-`explain` 的加和校验 `diff` 小于容差。
-
-加载模型包（核对特征清单、依赖与内容指纹）：
+### 3. 质量门（建议先跑）
 
 ```bash
-uv run python -c "from boss.bundle import load_bundle; b = load_bundle('models/bundle-histgb'); print(b.name, b.version, b.metadata.dependencies)"
+uv run python scripts/ci.py
 ```
+
+预期：最后一行 `全部 5 项检查通过（覆盖率门槛 60%、契约下限 3 条）`。
+任何一项失败会立即停止并打印退出码。
+
+### 4. 数据准备
+
+```bash
+uv run boss prepare
+```
+
+预期：打印 R1–R10 清洗日志，train/val/test = **6401/1372/1372**；产出
+`data/processed/{train,val,test}.parquet`、`data/manifest.json`、`data/processed/cleaning_log.json`。
+同一配置连跑两次，`data/manifest.json` 的 SHA256 不变。
+
+### 5. 训练与评估
+
+```bash
+uv run boss train
+```
+
+预期：生成 `reports/eval.json`、`reports/eval.md`、`reports/compare.md`；生产模型按**验证集** MAE
+选出（当前为 `histgb`），测试集只评估一次；`models/bundle-histgb/` 下出现
+`model.joblib`、`metadata.json`、`background.parquet`。连跑两次 `reports/eval.json` 逐字节一致。
+
+### 6. 解释与离线推理
+
+```bash
+uv run boss explain --index 0
+uv run boss predict --input samples.csv
+uv run boss predict --input samples.csv --explain
+```
+
+预期：`explain` 打印 `加和校验：OK (diff ≤ 1e-6)` 与 Top-5 影响因素；`predict` 逐行输出
+`prediction / decision / explanation` 的 JSON。`samples.csv` 的列名就是
+`configs/features.yaml` 的 8 个 `input_fields`；删掉任意一列再跑，退出码 2 并指出字段名。
+
+## 启动推理服务
+
+启动时会核对模型包的特征清单、决策规则、贡献单位、主指标、依赖版本与内容指纹；
+任何一项不符直接退出码 2，不监听端口、不降级运行。
+
+### 方式一：直接指定模型包（最快）
+
+```bash
+uv run boss serve --bundle models/bundle-histgb --port 8000
+```
+
+预期：日志出现 `[serve] loaded bundle=histgb/... source=explicit ...`。
+默认只监听 `127.0.0.1`；需要局域网访问时加 `--host 0.0.0.0`。
+
+### 方式二：经注册表加载 champion（推荐上线用法）
+
+```bash
+uv run boss registry add --bundle models/bundle-histgb --actor <你的名字> --reason "首次登记"
+uv run boss registry promote --to histgb/v1 --actor <你的名字> --reason "门禁通过"
+uv run boss serve --port 8000
+```
+
+- `add` 分配版本号并挂 `challenger`；首次登记通常是 `histgb/v1`，实际版本以命令输出为准
+  （重复登记会递增为 v2、v3…）。
+- `promote` 依次检查「不差于基线」「不差于现任 champion」「切片差距 ≤ `gate.slice_gap_max`」，
+  任一不过即拒绝；通过后 `champion` 指向新版本。
+- 回退：`uv run boss registry rollback --to histgb/v1 --actor <你的名字> --reason "回退演练"`。
+- 审计：`models/registry/audit.jsonl`，每次状态变化先写审计再改别名，失败路径也留痕。
+
+预期：日志出现 `[serve] loaded bundle=histgb/v1 source=registry champion=histgb/v1`。
+
+### 服务接口与页面
+
+服务默认监听 `http://127.0.0.1:8000`，页面挂在 `/`：
+
+| 接口 | 方法 | 说明 |
+|---|---|---|
+| `/health` | GET | 服务与模型包状态 |
+| `/schema` | GET | 由 `features.yaml` 推导的字段、取值范围、批量上限 |
+| `/predict` | POST | 单条预测 + 决策 + 逐特征贡献 |
+| `/predict/batch` | POST | 批量预测，请求体 `{"items": [...]}`，上限 `service.max_batch_size`（1000） |
+| `/` | GET | 单条评估页面 |
+
+PowerShell 验收（另开一个终端）：
+
+```powershell
+curl.exe http://127.0.0.1:8000/health
+curl.exe http://127.0.0.1:8000/schema
+
+$body = @'
+{"职位":"Python后端工程师","地区":"北京","公司类型":"互联网","公司规模":"100-499","工作经验":"3-5年","学历要求":"本科","技能要求":"Python,MySQL","福利":"五险一金"}
+'@
+$r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict `
+  -ContentType 'application/json; charset=utf-8' `
+  -Body ([System.Text.Encoding]::UTF8.GetBytes($body))
+$r | ConvertTo-Json -Depth 6
+```
+
+预期：
+- `/health` 返回 `status=ok` 与模型名、版本、配置/数据指纹；
+- `/predict` 返回 `prediction.value`（元/月）、`decision`、`explanation`（基准值 + 12 个特征贡献）；
+- 缺字段 → **422**，响应体 `field` 指名字段；未知字段同样 422；
+- 批量超过 1000 条 → **413**；没有可用模型包 → **503**；
+- 浏览器打开 `http://127.0.0.1:8000/` 可看到表单页，控件由 `/schema` 生成。
+
+停止：前台运行的 `Ctrl+C` 即可；服务无状态，不写数据库。
+
+## 部署验收清单
+
+| # | 命令 / 操作 | 通过标准 |
+|---|---|---|
+| 1 | `uv run boss --help` | 退出码 0，六条子命令齐全 |
+| 2 | `uv run python -m boss.data.fetch` | sha256 校验通过 |
+| 3 | `uv run python scripts/ci.py` | 最后一行全绿 |
+| 4 | `uv run boss prepare` | 三份 parquet + manifest + 清洗日志；重跑 manifest 逐字节一致 |
+| 5 | `uv run boss train` | 评估报告与模型包生成；重跑 `eval.json` 逐字节一致 |
+| 6 | `uv run boss explain --index 0` | 加和校验 OK，`diff ≤ explain.additivity_tolerance` |
+| 7 | `uv run boss predict --input samples.csv` | 输出预测；删一列退出码 2 并指名字段 |
+| 8 | `uv run boss serve --bundle models/bundle-histgb` | `/health` 200；缺字段 422；批量超限 413 |
+| 9 | 门禁不过时 `boss registry promote` | 拒绝晋升，并在 `models/registry/audit.jsonl` 留痕 |
 
 ## 模型包与推理
 
@@ -79,6 +194,12 @@ uv run python -c "from boss.bundle import load_bundle; b = load_bundle('models/b
 - 包内 `background.parquet` 是 SHAP 背景数据（训练集采样），解释的基准来自它，
   推理时不现采、不碰测试集；包里没有它时 `explain=True` 会明确报 `explain_unavailable`。
 - 推理复用 A 的 `build_features`，缺列/类型错/越界/禁用列一律报错并指名字段，不填默认值。
+
+手工加载模型包（会比对特征清单、依赖主次版本与内容指纹）：
+
+```bash
+uv run python -c "from boss.bundle import load_bundle; b = load_bundle('models/bundle-histgb'); print(b.name, b.version, b.metadata.dependencies)"
+```
 
 ```bash
 uv run pytest tests/unit/test_bundle_roundtrip.py tests/unit/test_predict_validation.py -q
