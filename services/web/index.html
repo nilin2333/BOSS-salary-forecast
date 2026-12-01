@@ -50,28 +50,6 @@
     </section>
   </main>
 
-  <section class="panel batch" aria-labelledby="batch-title">
-    <h2 id="batch-title">批量预测</h2>
-    <p class="hint">
-      粘贴 JSON 数组，每个元素是一条岗位对象；上限 <span id="batch-limit">—</span> 条。
-      批量结果不含逐条解释，需要解释请用上方单条表单。
-    </p>
-    <textarea id="batch-input" rows="6" spellcheck="false" placeholder='[ {"字段": "值"}, {"字段": "值"} ]'></textarea>
-    <div class="actions">
-      <button type="button" id="batch-submit" disabled>批量预测</button>
-      <button type="button" class="ghost" id="batch-clear">清空</button>
-    </div>
-    <div class="empty" id="batch-empty">尚未提交批量请求。</div>
-    <div id="batch-result" hidden>
-      <table>
-        <thead>
-          <tr><th>序号</th><th>预测月薪</th><th>单位</th><th>决策规则</th></tr>
-        </thead>
-        <tbody id="batch-tbody"></tbody>
-      </table>
-    </div>
-  </section>
-
   <script src="app.js"></script>
 </body>
 </html>

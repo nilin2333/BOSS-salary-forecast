@@ -1,7 +1,7 @@
 "use strict";
 
 // Day2 页面骨架：接口契约与 docs/specs/serve.md 一致。
-// 真实模式直接请求 /schema /health /predict /predict/batch；
+// 真实模式直接请求 /schema /health /predict；
 // 加 ?mock=1（或 error / offline / unavailable）时走 services/web/mock 下的静态夹具，
 // 便于在服务端（Day3）完成前验证页面与四态。字段一律来自 schema，不在前端抄写。
 
@@ -9,7 +9,7 @@ const MOCK_MODE = new URLSearchParams(window.location.search).get("mock");
 const UNIT_LABELS = { cny_per_month: "元/月" };
 const numberFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
 
-const state = { schema: null, health: null, ready: false, busy: false };
+const state = { health: null, ready: false, busy: false };
 
 const $ = (id) => document.getElementById(id);
 
@@ -40,13 +40,6 @@ function bindEvents() {
   });
   $("fill-demo-btn").addEventListener("click", fillDemo);
   $("retry-btn").addEventListener("click", handleRetry);
-  $("batch-submit").addEventListener("click", handleBatchSubmit);
-  $("batch-clear").addEventListener("click", () => {
-    $("batch-input").value = "";
-    $("batch-result").hidden = true;
-    $("batch-empty").hidden = false;
-    clearBanner();
-  });
 }
 
 async function init(savedValues = null) {
@@ -75,11 +68,8 @@ async function init(savedValues = null) {
 }
 
 function applySchema(schema, health) {
-  state.schema = schema;
   state.health = health;
   renderFields(Array.isArray(schema.fields) ? schema.fields : []);
-  $("batch-limit").textContent =
-    typeof schema.batch_limit === "number" ? String(schema.batch_limit) : "—";
 }
 
 function renderFields(fields) {
@@ -192,40 +182,6 @@ async function handleSubmit(event) {
   }
 }
 
-async function handleBatchSubmit() {
-  if (!state.ready || state.busy) {
-    return;
-  }
-  clearBanner();
-  let items;
-  try {
-    items = JSON.parse($("batch-input").value);
-  } catch (error) {
-    showLocalError("invalid_json", `JSON 解析失败：${error.message}`);
-    return;
-  }
-  if (!Array.isArray(items) || items.length === 0) {
-    showLocalError("invalid_json", "需要一个非空的 JSON 数组，每个元素是一条岗位对象。");
-    return;
-  }
-  const limit = state.schema && state.schema.batch_limit;
-  if (typeof limit === "number" && items.length > limit) {
-    showLocalError("batch_too_large", `批量条数 ${items.length} 超过上限 ${limit}。`);
-    return;
-  }
-
-  setBusy(true);
-  try {
-    const data = await apiPost("/predict/batch", { items });
-    renderBatchResult(data);
-    setStatus("ok", readyStatusText());
-  } catch (error) {
-    handleRequestError(error);
-  } finally {
-    setBusy(false);
-  }
-}
-
 function renderPrediction(data) {
   const prediction = data.prediction || {};
   const explanation = data.explanation || {};
@@ -278,26 +234,6 @@ function renderContributions(contributions) {
   }
 }
 
-function renderBatchResult(data) {
-  const tbody = $("batch-tbody");
-  tbody.textContent = "";
-  for (const item of data.items || []) {
-    const row = document.createElement("tr");
-    const index = document.createElement("td");
-    index.textContent = String(item.index);
-    const value = document.createElement("td");
-    value.textContent = formatNumber(item.prediction && item.prediction.value);
-    const unit = document.createElement("td");
-    unit.textContent = unitLabel(item.prediction && item.prediction.unit);
-    const decision = document.createElement("td");
-    decision.textContent = (item.decision && item.decision.rule) || "—";
-    row.append(index, value, unit, decision);
-    tbody.appendChild(row);
-  }
-  $("batch-empty").hidden = true;
-  $("batch-result").hidden = false;
-}
-
 function handleRequestError(error) {
   if (isNetworkError(error)) {
     setOfflineState(error);
@@ -322,10 +258,6 @@ function showRequestError(error) {
   }
 }
 
-function showLocalError(code, message) {
-  setBanner("error", code, message);
-}
-
 function setOfflineState(error) {
   setStatus("offline", "无法连接服务");
   setBanner(
@@ -346,7 +278,6 @@ async function handleRetry() {
 function setBusy(busy) {
   state.busy = busy;
   $("submit-btn").textContent = busy ? "预测中…" : "预测";
-  $("batch-submit").textContent = busy ? "处理中…" : "批量预测";
   setControlsEnabled(!busy);
 }
 
@@ -354,7 +285,6 @@ function setControlsEnabled(enabled) {
   const effective = enabled && state.ready;
   $("submit-btn").disabled = !effective;
   $("fill-demo-btn").disabled = !effective;
-  $("batch-submit").disabled = !effective;
 }
 
 function setStatus(kind, text) {
@@ -451,7 +381,7 @@ async function apiGet(path) {
 
 async function apiPost(path, body) {
   if (isMock()) {
-    return mockPost(path, body);
+    return mockPost(path);
   }
   const response = await fetch(path, {
     method: "POST",
@@ -478,7 +408,7 @@ async function mockGet(path) {
   throw { status: 404, code: "not_found", message: `mock 未配置 GET ${path}` };
 }
 
-async function mockPost(path, body) {
+async function mockPost(path) {
   await delay(350);
   if (MOCK_MODE === "offline") {
     throw new TypeError("Failed to fetch（mock offline）");
@@ -488,19 +418,6 @@ async function mockPost(path, body) {
   }
   if (path === "/predict") {
     return fetchJson("./mock/prediction.json");
-  }
-  if (path === "/predict/batch") {
-    const base = await fetchJson("./mock/prediction.json");
-    const items = (body.items || []).map((_, index) => ({
-      index,
-      prediction: {
-        target: base.prediction.target,
-        value: base.prediction.value + index * 137.5,
-        unit: base.prediction.unit,
-      },
-      decision: base.decision,
-    }));
-    return { model: base.model, count: items.length, items };
   }
   throw { status: 404, code: "not_found", message: `mock 未配置 POST ${path}` };
 }
