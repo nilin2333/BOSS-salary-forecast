@@ -80,9 +80,57 @@
 
 ### 4. 待补（未完成前不认领）
 
-- C3 注册表版本号（`version` 字段）与 D 的 `boss registry add` 交接。
-- C2 README 的「干净环境复现」仍需在全新 venv 里实测（本机没装 uv，`uv sync` 跑不了）。
+- README 的「干净环境复现」仍需在一台没有 `.venv` 的机器上按步骤实测一次（本机已有缓存环境）。
 
 ### 5. 复用声明
 
 - 使用开源库：joblib（模型序列化）、pydantic（元数据契约）、scikit-learn（Pipeline）。未复制第三方项目代码。
+
+## B｜模型、评估与解释
+
+### 1. 基础模块
+
+| 模块 | 证据 | 验证命令 | 预期 |
+|---|---|---|---|
+| M3 配置与可复现 | `configs/base.yaml`、`src/boss/config.py`、`src/boss/evaluation/train.py` | `uv run pytest tests/unit/test_config.py tests/unit/test_train_repro.py -q` | 全绿；拼错键/错类型抛 `ConfigError` 并指出键名；连跑两次 `boss train` 后 `reports/eval.json` 哈希一致 |
+| M5 训练、基线与评估 | `src/boss/evaluation/{train,metrics,decision,report,guard}.py`、`reports/eval.json`、`reports/compare.md` | `uv run boss train` | `dummy`/`ridge`/`histgb` 同表；MAE/RMSE/R² 三项；生产模型按验证集主指标选；测试集由 `SealedTestSet` 只取一次 |
+| M6 模型解释 | `src/boss/explain/*`、`tests/unit/test_explain_additivity.py`、`reports/shap/global_beeswarm.png` | `uv run boss explain --index 0` | 打印 `加和校验：OK`，`diff ≤ explain.additivity_tolerance`；`reports/eval.md` 有 SHAP 与置换重要性对照及差异原因 |
+
+### 2. 扩展项：多模型对比与插件注册表（X1）
+
+| 扩展项 | 证据 | 验证命令 | 预期 |
+|---|---|---|---|
+| X1 第一档：≥3 个模型同口径对比 | `configs/base.yaml` 的 `models.active`、`reports/compare.md` | `uv run boss train` | 对比表含 `dummy`（基线）、`ridge`、`histgb`，同一验证/测试口径 |
+| X1 第二档：加模型只加一个文件 | `src/boss/models/__init__.py`、`src/boss/models/registry.py`、`tests/unit/test_registry.py` | `uv run pytest tests/unit/test_registry.py -q` | 全绿；临时目录新增插件文件后自动登记，调用方一行不改 |
+
+### 3. 复用声明
+
+- 使用开源库：scikit-learn（`Pipeline`/`Ridge`/`HistGradientBoostingRegressor`/`DummyRegressor`）、shap、matplotlib；未复制第三方项目代码。
+- 模型包字段与报告口径来自 `docs/specs/bundle.md`，由本项目自行实现。
+
+## D｜上线、服务与协作
+
+### 1. 基础模块
+
+| 模块 | 证据 | 验证命令 | 预期 |
+|---|---|---|---|
+| M9 与编程智能体协作 | `AGENTS.md`、`docs/ai-log.md` | 人工核对 | `AGENTS.md` 写清项目目标/完成标准/禁区/约定；`ai-log.md` 有 12 段四要素提示词、13 个「AI 写错了、我发现了」实例 |
+
+### 2. 扩展项：推理服务（X8）
+
+| 扩展项 | 证据 | 验证命令 | 预期 |
+|---|---|---|---|
+| X8 第一档：单条预测 + 健康检查 + TestClient | `src/boss/service/main.py`、`tests/acceptance/test_service.py`、`docs/specs/serve.md` | `uv run pytest tests/acceptance/test_service.py -q` | 全绿；`/health`、`/predict` 可用，返回预测 + 决策 + 解释 |
+| X8 第二档：批量上限、请求模型由特征清单生成、错误码、启动核对、服务不依赖训练代码 | `src/boss/service/{schemas,deps,errors}.py`、`configs/base.yaml` 的 `service.max_batch_size`、`pyproject.toml` 的分层契约 | `uv run pytest tests/acceptance/test_service.py -q` 与 `uv run lint-imports` | 缺字段 422 带字段名；批量 >1000 → 413；无包 → 503；包不符启动失败；3 条分层契约 KEPT |
+
+### 3. 扩展项：注册、门禁与回退（X9）
+
+| 扩展项 | 证据 | 验证命令 | 预期 |
+|---|---|---|---|
+| X9 第一档：注册表 + challenger/champion 别名 | `src/boss/registry/{store,audit}.py`、`models/registry/aliases.json`、`docs/specs/registry.md` | `uv run boss registry add --bundle models/bundle-histgb --actor test --reason 验收` | 退出码 0；生成 `histgb/vN`，challenger 指向它 |
+| X9 第二档：三条门禁、晋升/回退、审计先行 | `src/boss/registry/{gate,store}.py`、`tests/acceptance/test_registry_gate.py` | `uv run pytest tests/acceptance/test_registry_gate.py -q` | 全绿；基线/现任/切片任一不过即拒绝晋升；回退一条命令；每次状态变化先写 `audit.jsonl` |
+
+### 4. 暂不认领
+
+- 页面（X10）：`services/web/` 与 `docs/specs/web.md` 已实现，但没有自动化测试，按「有测试并进质量门」的条件暂不认领。
+- 漂移检测（X12）、可观测性（X14）：未实现，不认领。

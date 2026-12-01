@@ -8,14 +8,35 @@
 - 切分方式：按岗位实体去重后，按目标 5 个分位桶分层随机切分 70/15/15（数据无时间字段，理由见 `docs/adr/0001-split.md`）
 - 任务类型：回归；**不输出高薪概率、不做档位分类**（口径变更见 `docs/adr/0003-salary-regression.md`、`docs/adr/0004-target-salary-max.md`）
 
-当前进度：`prepare`、`train`、`explain`、`predict` 已接通；`train` 末尾写出模型包
-`models/bundle-<production>/`（`model.joblib` + `metadata.json` + `background.parquet`，
-加载时核对特征清单/依赖/指纹）；`registry / serve` 仍为占位，调用时明确抛 `NotImplementedError`。
+当前进度：`prepare`、`train`、`explain`、`predict`、`registry`（add/promote/rollback）、`serve`
+与页面均已接通；`train` 末尾写出模型包 `models/bundle-<production>/`
+（`model.joblib` + `metadata.json` + `background.parquet`，加载时核对特征清单/依赖/指纹）。
+`predict` 不传 `--bundle` 时，按 `models.production` 或 `reports/eval.json` 的 `production_model`
+定位 `models/bundle-<name>/`（须先运行 `boss train`）。
 
 ## 环境要求
 
 - Python 3.12（`.python-version` 已固定为 3.12，uv 会自动使用）
 - [uv](https://docs.astral.sh/uv/) 0.13 及以上
+
+## 数据获取
+
+原始数据不进 Git，从零复现前先把文件放回 `data/raw/`：
+
+1. 从数据来源仓库 <https://github.com/poboll/bosszhipin_spider.git> 获取 `boss直聘数据.xlsx`
+   （3 个 sheet：Java / 后端开发 / 测试工程师，共 15,897 行）；按该仓库说明导出，或运行其爬虫生成。
+2. 文件放到 `data/raw/boss直聘数据.xlsx`。
+3. 校验来源与指纹：
+
+   ```bash
+   uv run python -m boss.data.fetch
+   ```
+
+   预期：打印来源、许可，并输出
+   `sha256=26387d280015f88509464a8fe2d9c00b66c36089bd87f88b9013c11ee387230d（校验通过）`。
+
+> 许可：以源仓库 LICENSE 为准；许可未确认前，原始数据不得对外分发。来源与指纹同时记录在
+> `data/manifest.json` 的 `provenance`，指纹不符时 `prepare` 前的 `fetch` 会直接报错。
 
 ## 快速开始
 
@@ -121,6 +142,15 @@ uv run python scripts/mutate.py     # 临时改坏 clean.py / decision.py，跑�
 两个步骤共 18 个变异体，报告落 `reports/mutation/report.json` 与 `report.md`；
 存活的变异体要么补测试、要么在 [`docs/mutation-review.md`](docs/mutation-review.md) 写明理由
 （当前 17 个被抓、1 个是等价变异）。
+
+## 复用声明
+
+- 工程骨架（`scripts/ci.py`、守门测试、bundle 契约、配置加载、注册表、服务与页面）由本项目自行实现，
+  未复制课程仓库或其他第三方项目代码。
+- 使用开源库：pandas、scikit-learn、pydantic、PyYAML、openpyxl、pyarrow、joblib、shap、matplotlib、
+  FastAPI、uvicorn；版本锁定在 `uv.lock`。
+- 原始数据来源与许可见 `src/boss/data/fetch.py` 的 `RAW_SOURCE_*` 与 `data/manifest.json` 的 `provenance`。
+- 报告数字一律由 `uv run boss train` / `uv run boss explain` 生成，文档引用 `reports/eval.json`，不手抄。
 
 ## 约定
 
