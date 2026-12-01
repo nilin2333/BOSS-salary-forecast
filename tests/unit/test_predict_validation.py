@@ -45,7 +45,7 @@ def _raw_frame(n: int = 80, seed: int = 5) -> pd.DataFrame:
         {
             "职位": g.choice(["Python开发", "高级算法工程师", "数据实习生", "架构师"], n),
             "地区": g.choice(_CITIES, n),
-            "公司类型": g.choice(["互联网", "计算机软件"], n),
+            "公司类型": g.choice(["互联网/软件", "金融"], n),
             "公司规模": g.choice(_SIZES, n),
             "工作经验": g.choice(_EXPS, n),
             "学历要求": g.choice(_EDUS, n),
@@ -87,7 +87,7 @@ def _record() -> dict[str, Any]:
     return {
         "职位": "高级算法工程师",
         "地区": "北京",
-        "公司类型": "互联网",
+        "公司类型": "互联网/软件",
         "公司规模": "100-499",
         "工作经验": "3-5年",
         "学历要求": "硕士",
@@ -202,6 +202,39 @@ def test_out_of_range_value_is_rejected(bundle: Bundle) -> None:
     error = excinfo.value
     assert error.code == "out_of_range"
     assert "火星" in error.message
+
+
+def test_company_type_out_of_allowed_is_rejected(bundle: Bundle) -> None:
+    record = _record()
+    record["公司类型"] = "1"
+
+    with pytest.raises(PredictError) as excinfo:
+        predict_one(bundle, record)
+
+    error = excinfo.value
+    assert error.code == "out_of_range"
+    assert error.field == "公司类型"
+    assert "互联网/软件" in error.message
+
+
+def test_unknown_skill_token_is_rejected(bundle: Bundle) -> None:
+    record = _record()
+    record["技能要求"] = "Python 1"
+
+    with pytest.raises(PredictError) as excinfo:
+        predict_one(bundle, record)
+
+    error = excinfo.value
+    assert error.code == "out_of_range"
+    assert error.field == "技能要求"
+    assert "1" in error.message
+
+
+def test_skill_token_matching_is_case_insensitive(bundle: Bundle) -> None:
+    record = _record()
+    record["技能要求"] = "python sql"
+
+    assert isinstance(predict_one(bundle, record, explain=False)["prediction"], float)
 
 
 def test_empty_value_for_categorical_field_is_rejected(bundle: Bundle) -> None:

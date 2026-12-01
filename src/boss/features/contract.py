@@ -14,6 +14,7 @@ A 改 ``features.yaml`` 的结构时该测试会变红提醒同步。
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,7 @@ class InputFieldSpec(BaseModel):
     dtype: str
     required: bool = True
     allowed: list[str] | None = None
+    allowed_tokens: list[str] | None = None
     label: str | None = None
     note: str | None = None
 
@@ -104,6 +106,24 @@ class FeaturesContract(BaseModel):
         raise ConfigError(
             f"features.yaml 的 input_fields 里没有字段 {name!r}；实际有 {self.input_names}"
         )
+
+
+_TOKEN_SPLIT = re.compile(r"[，,\s]+")
+
+
+def split_tokens(value: str) -> list[str]:
+    """按中文/英文逗号或空白切分技能标签，忽略空串。"""
+
+    return [token for token in _TOKEN_SPLIT.split(value.strip()) if token]
+
+
+def unknown_tokens(field: InputFieldSpec, value: str) -> list[str]:
+    """返回不在 ``allowed_tokens`` 里的标签（大小写不敏感）；空值不算错。"""
+
+    if not field.allowed_tokens:
+        return []
+    vocabulary = {token.lower() for token in field.allowed_tokens}
+    return [token for token in split_tokens(value) if token.lower() not in vocabulary]
 
 
 def load_features_contract(path: str | Path = DEFAULT_FEATURES_CONFIG) -> FeaturesContract:

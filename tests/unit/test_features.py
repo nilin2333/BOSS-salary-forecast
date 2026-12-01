@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 import yaml
 
+from boss.data.clean import COMPANY_TYPE_CATEGORIES
 from boss.data.schema import SchemaError, assert_no_banned_features, load_features_config
 from boss.features.build import MODEL_COLUMNS, build_features
 from boss.features.names import readable_names
@@ -64,6 +65,23 @@ def test_features_yaml_is_single_source_of_model_columns() -> None:
 
     assert [spec.name for spec in config.model_features] == list(MODEL_COLUMNS)
     assert [spec.label for spec in config.model_features] == readable_names(MODEL_COLUMNS)
+
+
+def test_input_value_constraints_match_cleaning_rules() -> None:
+    """公司类型大类必须与清洗映射一致；技能词表必须已填充且剔除了纯数字。"""
+
+    raw = yaml.safe_load(FEATURES_YAML.read_text(encoding="utf-8"))
+    config = load_features_config(raw)
+    fields = {field.name: field for field in config.input_fields}
+
+    assert fields["公司类型"].allowed == list(COMPANY_TYPE_CATEGORIES)
+    tokens = fields["技能要求"].allowed_tokens or []
+    assert "Java" in tokens
+    assert "Python" in tokens
+    assert "Rust" in tokens
+    assert "Kubernetes" in tokens
+    assert "PyTorch" in tokens
+    assert "211" not in tokens
 
 
 def test_build_features_output_has_no_banned_columns() -> None:

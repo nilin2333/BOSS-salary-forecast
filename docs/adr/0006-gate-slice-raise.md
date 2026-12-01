@@ -1,6 +1,6 @@
 # ADR 0006：切片门禁阈值由 0.50 调整为 0.55
 
-- **状态**：已接受（2026-12-01）
+- **状态**：已接受（2026-12-01）；champion 容差另见 ADR 0007
 - **相关**：ADR 0005；`configs/base.yaml` 的 `gate` 段；`docs/design.md` §3.4 / §8 / §9；`src/boss/registry/gate.py`
 
 ## 背景

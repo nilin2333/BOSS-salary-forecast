@@ -11,7 +11,7 @@ from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, ValidationError, create_model
 
-from boss.features.contract import FeaturesContract, InputFieldSpec
+from boss.features.contract import FeaturesContract, InputFieldSpec, unknown_tokens
 
 #: create_model 的动态字段在类型存根里只接受静态 TypeForm，这里按 Any 调用
 _CREATE_MODEL: Any = create_model
@@ -70,6 +70,13 @@ def validate_record(
             raise PayloadInvalid(
                 _prefixed(prefix, spec.name),
                 f"字段「{spec.name}」取值 {value!r} 不在允许范围：{spec.allowed}",
+            )
+        bad = unknown_tokens(spec, value)
+        if bad:
+            raise PayloadInvalid(
+                _prefixed(prefix, spec.name),
+                f"字段「{spec.name}」包含未收录的技能标签 {bad[:3]}；"
+                f"仅接受 features.yaml 词表内的 {len(spec.allowed_tokens or [])} 个真实标签",
             )
     return record
 

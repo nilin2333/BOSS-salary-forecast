@@ -77,4 +77,5 @@ uv run boss explain --index 0    # 单条解释（含加和校验）
 uv run boss predict --input samples.csv [--explain]
 ```
 
-`samples.csv` 的表头就是 `features.yaml` 的 8 个 `input_fields`；删一列再跑，必须报错并指出列名。
+`samples.csv` 的表头就是 `features.yaml` 的 7 个 `input_fields`；删一列再跑，必须报错并指出列名。
+`公司类型` 只能填 13 个大类，`技能要求` 的每个标签必须在 `allowed_tokens` 词表内。

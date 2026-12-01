@@ -144,6 +144,29 @@ def test_promote_rejects_worse_than_champion(
     assert "tolerance" in champion_check["detail"]
 
 
+def test_promote_allows_small_champion_regression_within_tolerance(
+    cfg: AppConfig,
+    contract: FeaturesContract,
+    bundle_factory: BundleFactory,
+    write_eval: EvalWriter,
+) -> None:
+    """ADR 0007：候选最多可比现任差 gate.tolerance（元/月）。"""
+
+    write_eval({"histgb": _entry(4000), "close": _entry(4070), "dummy": _entry(6000)})
+    add_bundle(cfg, contract, bundle_factory("histgb", {"mae": 4000}), actor="test")
+    promote(cfg, contract, "v1", actor="test")
+    add_bundle(cfg, contract, bundle_factory("close", {"mae": 4070}), actor="test")
+
+    promoted = promote(cfg, contract, "v2", actor="test")
+
+    assert promoted.ref.alias == "close/v2"
+    assert load_aliases(registry_root(cfg))["champion"] == "close/v2"
+    last = read_audit(registry_root(cfg))[-1]
+    champion_check = _check(last, "champion")
+    assert champion_check["passed"] is True
+    assert "tolerance 90.0000" in champion_check["detail"]
+
+
 def test_promote_rejects_slice_gap(
     cfg: AppConfig,
     contract: FeaturesContract,

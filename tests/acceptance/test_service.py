@@ -27,7 +27,7 @@ def _record() -> dict[str, str]:
     return {
         "职位": "高级后端开发工程师",
         "地区": "杭州",
-        "公司类型": "互联网",
+        "公司类型": "互联网/软件",
         "公司规模": "1000-9999",
         "工作经验": "3-5年",
         "学历要求": "本科",
@@ -123,6 +123,26 @@ def test_predict_rejects_value_out_of_allowed(client: TestClient) -> None:
     response = client.post("/predict", json=payload)
     assert response.status_code == 422
     assert response.json()["field"] == "地区"
+
+
+def test_predict_rejects_company_type_out_of_allowed(client: TestClient) -> None:
+    payload = _record()
+    payload["公司类型"] = "1"
+    response = client.post("/predict", json=payload)
+    assert response.status_code == 422
+    body = response.json()
+    assert body["field"] == "公司类型"
+    assert "互联网/软件" in body["message"]
+
+
+def test_predict_rejects_unknown_skill_token(client: TestClient) -> None:
+    payload = _record()
+    payload["技能要求"] = "Python 1"
+    response = client.post("/predict", json=payload)
+    assert response.status_code == 422
+    body = response.json()
+    assert body["field"] == "技能要求"
+    assert "1" in body["message"]
 
 
 def test_batch_rejects_too_many_items(client: TestClient, cfg: AppConfig) -> None:

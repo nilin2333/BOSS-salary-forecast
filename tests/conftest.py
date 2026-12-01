@@ -30,7 +30,7 @@ def _feature_frame(rows: int = 24) -> pd.DataFrame:
 
     data: dict[str, list[Any]] = {
         "city": [_CITIES[index % len(_CITIES)] for index in range(rows)],
-        "company_type": ["互联网"] * rows,
+        "company_type": ["互联网/软件"] * rows,
         "company_size": ["1000-9999"] * rows,
         "experience": [_EXPERIENCE[index % len(_EXPERIENCE)] for index in range(rows)],
         "education": ["本科"] * rows,

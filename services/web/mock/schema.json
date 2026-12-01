@@ -26,9 +26,9 @@
       "label": "公司类型",
       "dtype": "categorical",
       "required": true,
-      "widget": "text",
-      "allowed": null,
-      "help": "开放集合；未见取值由 OneHotEncoder(handle_unknown=\"ignore\") 忽略"
+      "widget": "select",
+      "allowed": ["互联网/软件", "金融", "制造/硬件", "医疗健康", "教育/科研", "文化传媒", "生活服务", "建筑/地产", "能源/环保", "交通/物流", "专业服务", "政府/公共", "其他"],
+      "help": "清洗阶段归并为 13 个大类；只能从这些大类中选择"
     },
     {
       "name": "公司规模",
@@ -64,7 +64,7 @@
       "required": true,
       "widget": "text",
       "allowed": null,
-      "help": "空格分隔的技能标签；值可为空"
+      "help": "空格/逗号分隔；仅接受词表内的真实技能标签；值可为空"
     }
   ]
 }

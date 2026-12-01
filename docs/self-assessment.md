@@ -51,7 +51,8 @@
 | 仓库骨架 | `pyproject.toml`、`uv.lock`、`.python-version`、`.gitignore`、`src/boss/cli.py` | `uv run boss --help` | 退出码 0；列出 prepare/train/explain/predict/registry/serve 六条子命令 |
 | 模型包 | `src/boss/bundle/{metadata,save,load}.py`、`docs/specs/bundle.md` | `uv run pytest tests/unit/test_bundle_roundtrip.py -q` | 16 passed；产物是 `model.joblib` + `metadata.json`（可选 `background.parquet`），`bundle_id` 为内容指纹 |
 | 加载核对 | `bundle.load.load_bundle` | 删 `metadata.json` 里 `features` 的一列后 `load_bundle` | 抛 `BundleError` 且信息里出现缺失列名；依赖主次版本不符时列出「包内 / 当前」 |
-| 推理入口（predict） | `src/boss/predict.py`、`src/boss/features/contract.py` | `uv run pytest tests/unit/test_predict_validation.py -q` | 15 passed；缺列/类型/越界/禁用列/空批量各自抛 `PredictError` 且带字段名；`expected_value + Σ贡献 == prediction` |
+| 推理入口（predict） | `src/boss/predict.py`、`src/boss/features/contract.py` | `uv run pytest tests/unit/test_predict_validation.py -q` | 18 passed；缺列/类型/越界/禁用列/空批量各自抛 `PredictError` 且带字段名；`expected_value + Σ贡献 == prediction` |
+| 输入取值约束 | `features.yaml` 的 `allowed` / `allowed_tokens`、`predict.py`、`service/schemas.py` | `uv run pytest tests/unit/test_predict_validation.py tests/acceptance/test_service.py -q` | 公司类型 `1`、技能标签 `1` 均被拒，错误指出字段与具体标签；合法技能大小写不敏感 |
 | CLI `predict` | `src/boss/cli.py` 的 `predict` 子命令 | `uv run boss predict --input samples.csv` | 退出码 0；输出 `prediction/decision`（加 `--explain` 时含逐特征贡献）；删一列 → 退出码 2 且 stderr 指名字段 |
 | 一条命令质量门 | `scripts/ci.py`、`configs/base.yaml` 的 `quality` 段 | `uv run python scripts/ci.py` | 最后一行「全部 5 项检查通过（覆盖率门槛 60%、契约下限 3 条）」；ruff/format/mypy --strict/import-linter/pytest 全绿 |
 | 端到端冒烟 | `tests/e2e/test_pipeline.py` | `uv run pytest tests/e2e/test_pipeline.py -q` | 5 passed；合成 1500 行 xlsx 跑通 prepare→train→predict，不读真实 `data/` |
@@ -118,7 +119,7 @@
 
 | 扩展项 | 证据 | 验证命令 | 预期 |
 |---|---|---|---|
-| 单条预测 + 健康检查 + TestClient | `src/boss/service/main.py`、`tests/acceptance/test_service.py`、`docs/specs/serve.md` | `uv run pytest tests/acceptance/test_service.py -q` | 11 passed；`/health`、`/predict` 可用，返回预测 + 决策 + 解释 |
+| 单条预测 + 健康检查 + TestClient | `src/boss/service/main.py`、`tests/acceptance/test_service.py`、`docs/specs/serve.md` | `uv run pytest tests/acceptance/test_service.py -q` | 13 passed；`/health`、`/predict` 可用，返回预测 + 决策 + 解释 |
 | 批量上限、请求模型由特征清单生成、错误码、启动核对、服务不依赖训练代码 | `src/boss/service/{schemas,deps,errors}.py`、`configs/base.yaml` 的 `service.max_batch_size`、`pyproject.toml` 的分层契约 | `uv run pytest tests/acceptance/test_service.py -q` 与 `uv run lint-imports` | 缺字段 422 带字段名；批量 >1000 → 413；无包 → 503；包不符启动失败；3 条分层契约 KEPT |
 
 ### 3. 扩展项：注册、门禁与回退
@@ -126,7 +127,7 @@
 | 扩展项 | 证据 | 验证命令 | 预期 |
 |---|---|---|---|
 | 注册表 + challenger/champion 别名 | `src/boss/registry/{store,audit}.py`、`models/registry/aliases.json`、`docs/specs/registry.md` | `uv run boss registry add --bundle models/bundle-histgb --actor test --reason 验收` | 退出码 0；生成 `histgb/vN`，challenger 指向它 |
-| 三条门禁、晋升/回退、审计先行 | `src/boss/registry/{gate,store}.py`、`tests/acceptance/test_registry_gate.py` | `uv run pytest tests/acceptance/test_registry_gate.py -q` | 11 passed；基线/现任/切片任一不过即拒绝晋升；回退一条命令；每次状态变化先写 `audit.jsonl` |
+| 三条门禁、晋升/回退、审计先行 | `src/boss/registry/{gate,store}.py`、`tests/acceptance/test_registry_gate.py` | `uv run pytest tests/acceptance/test_registry_gate.py -q` | 12 passed；基线/现任/切片任一不过即拒绝晋升；现任容差 90 元/月（ADR 0007）；回退一条命令；每次状态变化先写 `audit.jsonl` |
 
 ### 4. 扩展项：页面
 

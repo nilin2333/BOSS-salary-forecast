@@ -28,7 +28,8 @@ input_fields:
     dtype: categorical
     required: true
     label: 公司类型
-    note: 88 个原始取值；build_features 只透传，归类交给 Pipeline 的 OneHotEncoder(handle_unknown="ignore")
+    allowed: [互联网/软件, 金融, 制造/硬件, 医疗健康, 教育/科研, 文化传媒, 生活服务, 建筑/地产, 能源/环保, 交通/物流, 专业服务, 政府/公共, 其他]
+    note: 清洗阶段 R6b 将 95 个原始取值归并为 13 个大类；预测时只能填这些大类
 
   - name: 公司规模
     dtype: categorical
@@ -55,7 +56,78 @@ input_fields:
     dtype: string
     required: true
     label: 技能要求
-    note: 空格分隔的技能标签（中位 5 个、最多 18 个）；派生 skill_count。值可为空
+    note: 空格/逗号分隔；仅接受内置的约 60 个最常见技能标签（按类别精选），派生 skill_count；值可为空
+    # 预测时允许的技能标签：只保留最常见技能，按类别精简；未收录标签会在推理侧被拒绝
+    allowed_tokens:
+      # 编程语言
+      - Java
+      - Python
+      - JavaScript
+      - TypeScript
+      - Go
+      - Golang
+      - C++
+      - C#
+      - PHP
+      - SQL
+      - Rust
+      # 前端与 Node
+      - HTML
+      - CSS
+      - Vue
+      - React
+      - Node.js
+      # 后端与架构
+      - Spring
+      - SpringBoot
+      - SpringCloud
+      - SpringMVC
+      - MyBatis
+      - Hibernate
+      - Dubbo
+      - 微服务架构
+      - 分布式技术
+      # 数据库与中间件
+      - MySQL
+      - Redis
+      - Oracle
+      - MongoDB
+      - 消息队列
+      - 多线程
+      # 运维
+      - Linux
+      - Shell
+      - Git
+      - Docker
+      - Kubernetes
+      # 测试
+      - 功能测试
+      - 性能测试
+      - 软件测试
+      - 自动化测试
+      - 接口测试
+      - 测试
+      # 数据与机器学习
+      - 机器学习
+      - 深度学习
+      - 数据分析
+      - Pandas
+      - NumPy
+      - TensorFlow
+      - PyTorch
+      - Scikit-learn
+      - 自然语言处理
+      - RAG
+      - 大模型
+      # 产品与设计
+      - 产品经理
+      - 需求分析
+      - UI设计
+      - 交互设计
+      # 通用能力
+      - 数据结构
+      - 项目管理
+      - 敏捷开发
 
 # ---------------------------------------------------------------------------
 # 2) 模型列：build_features 的输出，顺序即模型输入顺序。

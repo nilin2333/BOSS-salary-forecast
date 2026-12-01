@@ -103,6 +103,8 @@ uv run boss predict --input samples.csv --explain
 预期：`explain` 打印 `加和校验：OK (diff ≤ 1e-6)` 与 Top-5 影响因素；`predict` 逐行输出
 `prediction / decision / explanation` 的 JSON。`samples.csv` 的列名就是
 `configs/features.yaml` 的 7 个 `input_fields`；删掉任意一列再跑，退出码 2 并指出字段名。
+取值也有约束：`公司类型` 只能填 13 个大类（如 `互联网/软件`），`技能要求` 的每个标签必须在
+`allowed_tokens` 词表内；填 `1`、`2` 这类无意义值会报错并指出字段/标签。
 
 ## 启动推理服务
 
@@ -154,7 +156,7 @@ curl.exe http://127.0.0.1:8000/health
 curl.exe http://127.0.0.1:8000/schema
 
 $body = @'
-{"职位":"Python后端工程师","地区":"北京","公司类型":"互联网","公司规模":"100-499","工作经验":"3-5年","学历要求":"本科","技能要求":"Python,MySQL"}
+{"职位":"Python后端工程师","地区":"北京","公司类型":"互联网/软件","公司规模":"100-499","工作经验":"3-5年","学历要求":"本科","技能要求":"Python,MySQL"}
 '@
 $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict `
   -ContentType 'application/json; charset=utf-8' `

@@ -34,11 +34,13 @@ predict_many(bundle: Bundle, records: Sequence[Mapping[str, Any]], *,
 | 1 | 不是映射 / 缺 `input_fields` 列 | 列出**缺少的列名**（原文，不翻译、不缩写） |
 | 2 | 多出未知列 | 列出多出的列名；不静默丢弃（防止把薪资列塞进来） |
 | 3 | 类型不对 | 指出列名、期望类型、实际类型 |
-| 4 | 取值越界（声明了 `allowed`/范围） | 指出列名、越界值、允许范围 |
+| 4 | 取值越界（声明了 `allowed` / `allowed_tokens`） | 指出列名、越界值/具体标签、允许范围或词表规模 |
 | 5 | `records` 为空 | 抛 `PredictError`，说明「至少 1 条」 |
 | 6 | 禁用列出现在输入里 | 抛错并指出列名与「禁用原因」，绝不进模型 |
 
-> 空值口径：`required` 只表示「列必须存在」。声明了 `allowed` 的分类列，空串/`None` 按「越界」处理；`技能要求` 允许为空（缺失记 0 项）。
+> 空值口径：`required` 只表示「列必须存在」。声明了 `allowed` 的分类列，空串/`None` 按「越界」处理；`技能要求` 允许为空（缺失记 0 项），非空时按中文/英文逗号或空白切分，每个标签必须在 `allowed_tokens` 内（大小写不敏感），否则报 `out_of_range` 并指出具体标签。
+>
+> `公司类型` 只接受清洗后的 13 个大类（见 `features.yaml` 的 `allowed`），不再接受 95 个原始取值；`OneHotEncoder(handle_unknown="ignore")` 只作训练侧兜底，不是输入放行理由。
 
 - 一律抛 `PredictError`，带 `field`、`code`（`missing_field` / `type_error` / `out_of_range` / `banned_feature` / `empty_batch`）、`message`；
 - 服务据此映射 HTTP：缺列/类型/越界 → **422**（`detail` 带字段名），其余非法输入 → **400**；
@@ -79,7 +81,7 @@ predict → bundle, features, explain, config
 
 ```powershell
 uv run pytest tests/unit/test_predict_validation.py -q
-# 期望：15 passed；缺列 → PredictError 指明列名；类型错、越界、禁用列、空批量各自报错；
+# 期望：18 passed；缺列 → PredictError 指明列名；类型错、越界、禁用列、空批量各自报错；
 #       explain=True 时 expected_value + Σ贡献 == prediction（容差 explain.additivity_tolerance）
 ```
 

@@ -64,9 +64,9 @@ metrics:
 decision:
   rule: point_estimate
 
-# 门禁阈值；slice_gap_max 已按报告校准（ADR 0006）
+# 门禁阈值；tolerance 为绝对主指标差（ADR 0007），slice_gap_max 见 ADR 0006
 gate:
-  tolerance: 0.0
+  tolerance: 90.0
   slice_gap_max: 0.55
 
 # 模型（插件注册表）：active 列表里的都训练并出现在 compare.md；

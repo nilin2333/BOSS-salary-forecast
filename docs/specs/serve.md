@@ -148,8 +148,8 @@ predict_many(loaded, records: list[dict], *, explain: bool = False) -> list[dict
 | `input_fields` 形态 | `widget` | 页面表现 |
 |---|---|---|
 | `dtype: string` | `text` | 单行文本框 |
-| `dtype: categorical` 且给出 `allowed` | `select` | 下拉框，选项按 `allowed` 原顺序，首项为「请选择」空值 |
-| `dtype: categorical` 且无 `allowed`（当前仅「公司类型」） | `text` | 文本框；开放集合交给 `OneHotEncoder(handle_unknown="ignore")` |
+| `dtype: categorical` 且给出 `allowed` | `select` | 下拉框，选项按 `allowed` 原顺序，首项为「请选择」空值；`公司类型` 现在也只接受 13 个大类 |
+| `dtype: string` | `text` | 文本框；`技能要求` 额外按 `allowed_tokens` 校验，空串合法 |
 
 `required: true` 只表示**键必须出现**，不表示值不可为空；空串是合法值（`技能要求` 缺失即空串，派生计数为 0）。`help` 原样取 `note`。`batch_limit` 取 `service.max_batch_size`。
 
@@ -161,7 +161,7 @@ predict_many(loaded, records: list[dict], *, explain: bool = False) -> list[dict
 {
   "职位": "高级后端开发工程师",
   "地区": "杭州",
-  "公司类型": "互联网",
+  "公司类型": "互联网/软件",
   "公司规模": "1000-9999",
   "工作经验": "3-5年",
   "学历要求": "本科",
@@ -220,7 +220,7 @@ predict_many(loaded, records: list[dict], *, explain: bool = False) -> list[dict
 |---|---|---|---|---|
 | 400 | `invalid_input` | 请求体不是合法 JSON，或顶层不是对象 | 无 | 说明解析失败位置，不回显整段请求体 |
 | 413 | `batch_too_large` | `len(items) > service.max_batch_size` | `items` | 含实际条数与上限 |
-| 422 | `validation_error` | 缺字段、未知字段、类型错、枚举越界、批量空数组 | JSON 路径：`地区`、`items[3].地区` | 保留 pydantic 原始错误文案，附字段名 |
+| 422 | `validation_error` | 缺字段、未知字段、类型错、枚举越界、技能标签不在词表、批量空数组 | JSON 路径：`地区`、`技能要求`、`items[3].技能要求` | 保留 pydantic 原始错误文案，附字段名；技能错误要指出具体标签 |
 | 503 | `bundle_unavailable` | 运行期无可用模型包 | 无 | 说明原因与启动日志位置 |
 
 实现约束：必须自定义 `RequestValidationError` handler，把默认 `detail: [...]` 压平成上表结构；测试断言**顶层 `code` 与 `field`**。取值域、字段类型全部来自 `features.yaml`。
@@ -255,13 +255,14 @@ predict_many(loaded, records: list[dict], *, explain: bool = False) -> list[dict
 | 缺字段 | POST `/predict` 去掉 `地区` | 422，`code=validation_error`，`field="地区"` |
 | 未知字段 | POST `/predict` 加 `"foo": 1` | 422，`field="foo"` |
 | 枚举越界 | `"地区": "火星"` | 422，`field="地区"` |
+| 技能越界 | `"技能要求": "Python 1"` | 422，`field="技能要求"`，`message` 指出 `1` 不在词表 |
 | 批量上限 | POST `/predict/batch` 传 1001 条 | 413，`code=batch_too_large`，`message` 含 1001 与上限 |
 | 批量空数组 | `{"items": []}` | 422，`field="items"` |
 | 加和不变量 | 单条请求响应 | `abs(expected_value + Σvalue − prediction.value) <= explain.additivity_tolerance` |
 | 包不符拒绝启动 | 把 `metadata.features` 删一列后 `boss serve` | stderr 打印缺失列，退出码 2，端口未监听 |
 | 依赖不符拒绝启动 | 把 `dependencies["scikit-learn"]` 改成 `0.1` | 退出码 2，差异表指出 `scikit-learn` |
 | 分层契约 | `uv run lint-imports` | 三条契约 KEPT，service 未 import 训练代码 |
-| 服务测试 | `uv run pytest tests/acceptance/test_service.py -q` | 11 passed；用 `tests/conftest.py` 的合成小数据与临时 bundle，不读真实 `data/` |
+| 服务测试 | `uv run pytest tests/acceptance/test_service.py -q` | 13 passed；用 `tests/conftest.py` 的合成小数据与临时 bundle，不读真实 `data/` |
 
 ## 错误契约（内部异常 → HTTP）
 

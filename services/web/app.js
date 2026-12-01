@@ -11,7 +11,7 @@ const $ = (id) => document.getElementById(id);
 const DEMO_VALUES = {
   职位: "Python后端开发工程师",
   地区: "杭州",
-  公司类型: "互联网",
+  公司类型: "互联网/软件",
   公司规模: "1000-9999",
   工作经验: "3-5年",
   学历要求: "本科",

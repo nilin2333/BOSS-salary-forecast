@@ -84,7 +84,7 @@ models/registry/
 | # | 规则 | 判定（以 `mae` 为例） | 无现任 champion 时 |
 |---|---|---|---|
 | ① 基线 | 主指标不差于朴素基线 | `cand <= base` | 照常执行 |
-| ② 现任 | 不差于 champion，允许 `gate.tolerance` | `cand <= champ + gate.tolerance` | 跳过（`skipped=true`），不算失败 |
+| ② 现任 | 不差于 champion，允许 `gate.tolerance`（当前 90.0 元/月，ADR 0007） | `cand <= champ + gate.tolerance` | 跳过（`skipped=true`），不算失败 |
 | ③ 切片差距 | 最差切片与整体的相对差距 ≤ `gate.slice_gap_max` | 见下 | 照常执行 |
 
 切片差距：遍历候选快照 `slices.*.groups.*`，每组取 `group[p]`，`gap = (group[p] - overall) / abs(overall)`（越小越好指标；越大越好取反），`overall = cand`。`worst_gap = max(gaps)`；`worst_gap <= gate.slice_gap_max` 通过。报告已按 `min_rows` 过滤小样本组，门禁不加第二套过滤；一个可用组都没有时记为通过并写明「无可用切片组」。NaN 指标一律判失败。
@@ -96,7 +96,7 @@ models/registry/
   "passed": false,
   "checks": [
     {"name": "baseline", "skipped": false, "passed": true,  "detail": "cand 4500.10 <= base 6740.84"},
-    {"name": "champion", "skipped": false, "passed": false, "detail": "cand 4500.10 > champ 4400.00 + tolerance 0.00"},
+    {"name": "champion", "skipped": false, "passed": false, "detail": "cand 4500.10 > champ 4400.00 + tolerance 90.00"},
     {"name": "slice_gap", "skipped": false, "passed": true, "detail": "worst experience_segment/5-10年 gap 0.38 <= 0.55"}
   ]
 }
@@ -155,7 +155,7 @@ models/registry/
 | 版本唯一 | 连续 `add` 两次同一包 | 自动分配 `v1`、`v2`；显式 `--version v1` 再 add → 退出码 2 |
 | 门禁输入缺失 | 删掉快照里的 `baseline_model` 后 promote | 退出码 2，指出缺哪个键（不是「拒绝晋升」） |
 | 值只在一处 | `grep -n "tolerance\|slice_gap_max" src/boss/registry` | 只读 `cfg.gate.*`，无数字常量 |
-| 测试 | `uv run pytest tests/acceptance/test_registry_gate.py -q` | 11 passed；用临时目录 + 合成小数据，不读真实 `models/` |
+| 测试 | `uv run pytest tests/acceptance/test_registry_gate.py -q` | 12 passed；用临时目录 + 合成小数据，不读真实 `models/` |
 
 ## 错误契约
 

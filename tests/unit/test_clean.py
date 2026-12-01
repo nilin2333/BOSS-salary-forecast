@@ -6,9 +6,11 @@ import pandas as pd
 import pytest
 
 from boss.data.clean import (
+    COMPANY_TYPE_CATEGORIES,
     CleanReport,
     clean_jobs,
     dedupe_jobs,
+    normalize_company_type,
     normalize_education,
     normalize_experience,
     parse_monthly_salary_max,
@@ -58,6 +60,36 @@ def test_normalize_education() -> None:
     assert normalize_education("本科") == "本科"
     assert normalize_education("初中及以下") == "初中及以下"
     assert normalize_education(None) == "未知"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("互联网金融", "金融"),
+        ("银行", "金融"),
+        ("计算机软件", "互联网/软件"),
+        ("计算机硬件", "制造/硬件"),
+        ("在线教育", "教育/科研"),
+        ("医疗设备/器械", "医疗健康"),
+        ("工程施工", "建筑/地产"),
+        ("新能源", "能源/环保"),
+        ("物流/仓储", "交通/物流"),
+        ("广告/公关/会展", "文化传媒"),
+        ("餐饮", "生活服务"),
+        ("法律", "专业服务"),
+        ("政府/公共事业", "政府/公共"),
+        ("其他行业", "其他"),
+        ("随便写的", "其他"),
+        (None, "其他"),
+    ],
+)
+def test_normalize_company_type(raw: object, expected: str) -> None:
+    assert normalize_company_type(raw) == expected
+    assert expected in COMPANY_TYPE_CATEGORIES
+
+
+def test_company_type_categories_are_unique() -> None:
+    assert len(COMPANY_TYPE_CATEGORIES) == len(set(COMPANY_TYPE_CATEGORIES))
 
 
 def test_normalize_experience() -> None:

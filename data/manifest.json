@@ -50,6 +50,14 @@
         "rule_id": "R6"
       },
       {
+        "action": "改值不删行",
+        "affected_rows": 8938,
+        "description": "公司类型归类",
+        "detail": "13 个大类；未匹配归入「其他」",
+        "log_line": "[R6b] 公司类型归类｜改值不删行｜影响 8938 行：13 个大类；未匹配归入「其他」",
+        "rule_id": "R6b"
+      },
+      {
         "action": "保留，不参与建模",
         "affected_rows": 2000,
         "description": "福利缺失",
@@ -84,14 +92,14 @@
     ],
     "total_input_rows": 15897
   },
-  "config_fingerprint": "a5219c6df112d5bc9dea906d10fb20340a1d68d2a3c6170c397860c5aff33a56",
+  "config_fingerprint": "bff4cea46ef448b81195a9cc0408b6b3bf51ccfb32aee0b01792f7f2ef5f349d",
   "dataset": "boss-monthly-salary",
   "entity_keys": [
     "公司名称",
     "职位",
     "地区"
   ],
-  "features_fingerprint": "1b42e168a257b2b9f7da342fc466a499929d99f8b60f4a1e12dad82e61291d5e",
+  "features_fingerprint": "1d965177cd415d110f4d79350d5e449dc56d0a5b6631f9251c8072c7d54b3386",
   "input_fields": [
     "职位",
     "地区",
@@ -160,7 +168,7 @@
         "source_sheet",
         "monthly_salary_max"
       ],
-      "content_sha256": "29ccba29e100d6079f29d3f90c8ea99080cdea059eb14ddfb5a7dd7d4a0fe8e9",
+      "content_sha256": "8c1707efa91ae12dc351b5c9b309c53028b1d9edb835710bb6231b0b885bd498",
       "dtypes": {
         "monthly_salary_max": "float64",
         "source_sheet": "string",
@@ -199,7 +207,7 @@
         "source_sheet",
         "monthly_salary_max"
       ],
-      "content_sha256": "f9e98b3d375be7879cee330d11cf55efc71edd34779a26512417c918d12f4b72",
+      "content_sha256": "a67d5c7019410ed348c5a333332af706d9c2f94b9d21d9f71e0363b5361fcde0",
       "dtypes": {
         "monthly_salary_max": "float64",
         "source_sheet": "string",
@@ -238,7 +246,7 @@
         "source_sheet",
         "monthly_salary_max"
       ],
-      "content_sha256": "3d250efea8035469203df77ccd982e12879453fa4ea50202b8abaecdd927faef",
+      "content_sha256": "73787abed3f5413853b558e78f82a3df9a7d7fd8f73af0e0f63443c0dfc2a998",
       "dtypes": {
         "monthly_salary_max": "float64",
         "source_sheet": "string",

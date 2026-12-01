@@ -20,7 +20,12 @@ import pandas as pd
 from boss.bundle import Bundle, BundleError
 from boss.explain import explain_one
 from boss.features.build import build_features
-from boss.features.contract import FeaturesContract, InputFieldSpec, load_features_contract
+from boss.features.contract import (
+    FeaturesContract,
+    InputFieldSpec,
+    load_features_contract,
+    unknown_tokens,
+)
 
 #: 批量条数上限由服务读 base.yaml 的 service.max_batch_size 控制，这里不管
 PREDICTION_ERROR_CODES: tuple[str, ...] = (
@@ -150,7 +155,19 @@ def _validate_record(record: Mapping[str, Any], spec: FeaturesContract) -> dict[
             unknown[0],
         )
 
-    return {field.name: _coerce_text(field, record[field.name]) for field in spec.input_fields}
+    normalized = {
+        field.name: _coerce_text(field, record[field.name]) for field in spec.input_fields
+    }
+    for field in spec.input_fields:
+        bad = unknown_tokens(field, normalized[field.name])
+        if bad:
+            raise PredictError(
+                "out_of_range",
+                f"字段「{field.name}」包含未收录的技能标签 {bad[:3]}；"
+                f"仅接受 features.yaml 词表内的 {len(field.allowed_tokens or [])} 个真实标签",
+                field.name,
+            )
+    return normalized
 
 
 def _coerce_text(field: InputFieldSpec, raw: Any) -> str:

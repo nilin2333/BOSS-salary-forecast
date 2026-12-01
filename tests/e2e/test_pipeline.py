@@ -49,7 +49,7 @@ def _raw_jobs(n: int = 1500, seed: int = 17) -> pd.DataFrame:
             "职位": titles,
             "地区": cities,
             "公司名称": [f"公司{i:05d}" for i in range(n)],
-            "公司类型": g.choice(["互联网", "计算机软件"], n),
+            "公司类型": g.choice(["互联网/软件", "金融"], n),
             "公司规模": g.choice(_SIZES, n),
             "福利": g.choice(["五险一金", "五险一金 年终奖", ""], n),
             "工作经验": g.choice(_EXPS, n),

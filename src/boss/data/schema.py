@@ -159,6 +159,7 @@ class InputFieldSpec(BaseModel):
     required: bool = True
     label: str | None = None
     allowed: list[str] | None = None
+    allowed_tokens: list[str] | None = None
     note: str | None = None
 
 
