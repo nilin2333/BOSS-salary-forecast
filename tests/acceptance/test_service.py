@@ -32,7 +32,6 @@ def _record() -> dict[str, str]:
         "工作经验": "3-5年",
         "学历要求": "本科",
         "技能要求": "Python Go MySQL Redis",
-        "福利": "五险一金,年终奖,带薪年假",
     }
 
 

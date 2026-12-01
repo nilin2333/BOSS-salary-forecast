@@ -23,7 +23,6 @@ REQUIRED_SOURCE_COLUMNS: tuple[str, ...] = (
     "工作经验",
     "学历要求",
     "技能要求",
-    "福利",
 )
 
 #: 模型输入列名与顺序：唯一来源是 configs/features.yaml 的 model_features
@@ -154,7 +153,6 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     features["education"] = df["学历要求"].astype("string")
 
     features["skill_count"] = _count_items(df["技能要求"])
-    features["benefit_count"] = _count_items(df["福利"])
 
     features = features.loc[:, list(MODEL_COLUMNS)].reset_index(drop=True)
     assert_no_banned_features([str(c) for c in features.columns], [])

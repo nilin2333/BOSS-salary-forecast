@@ -1,6 +1,6 @@
 {
   "baseline_model": "dummy",
-  "config_fingerprint": "8aef1bd081cf73a2fc657f3fe26c28b8ac253cab364276f60a01fa26052c42d6",
+  "config_fingerprint": "a5219c6df112d5bc9dea906d10fb20340a1d68d2a3c6170c397860c5aff33a56",
   "data_fingerprint": "f9e98b3d375be7879cee330d11cf55efc71edd34779a26512417c918d12f4b72|3d250efea8035469203df77ccd982e12879453fa4ea50202b8abaecdd927faef|29ccba29e100d6079f29d3f90c8ea99080cdea059eb14ddfb5a7dd7d4a0fe8e9",
   "dataset": {
     "label": "monthly_salary_max",
@@ -32,104 +32,96 @@
       "city",
       "experience",
       "company_type",
-      "benefit_count"
+      "is_architect"
     ],
     "rows": [
       {
         "feature": "experience",
-        "mean_abs_shap": 2288.112555,
-        "permutation_mean": 1002.319942,
+        "mean_abs_shap": 2262.093678,
+        "permutation_mean": 953.962636,
         "permutation_rank": 3,
         "readable": "工作经验",
         "shap_rank": 1
       },
       {
         "feature": "company_size",
-        "mean_abs_shap": 1946.542521,
-        "permutation_mean": 1278.066959,
+        "mean_abs_shap": 2151.127077,
+        "permutation_mean": 1254.442693,
         "permutation_rank": 1,
         "readable": "公司规模",
         "shap_rank": 2
       },
       {
         "feature": "city",
-        "mean_abs_shap": 1805.988728,
-        "permutation_mean": 1115.309764,
+        "mean_abs_shap": 1908.659999,
+        "permutation_mean": 1121.905518,
         "permutation_rank": 2,
         "readable": "城市",
         "shap_rank": 3
       },
       {
         "feature": "title_type",
-        "mean_abs_shap": 1340.609552,
-        "permutation_mean": 43.332387,
-        "permutation_rank": 10,
+        "mean_abs_shap": 1359.195546,
+        "permutation_mean": 85.130948,
+        "permutation_rank": 9,
         "readable": "职位类型",
         "shap_rank": 4
       },
       {
         "feature": "company_type",
-        "mean_abs_shap": 1222.393427,
-        "permutation_mean": 867.630808,
+        "mean_abs_shap": 1265.479986,
+        "permutation_mean": 657.113945,
         "permutation_rank": 4,
         "readable": "公司类型",
         "shap_rank": 5
       },
       {
         "feature": "education",
-        "mean_abs_shap": 1136.883913,
-        "permutation_mean": 405.680441,
+        "mean_abs_shap": 1179.577852,
+        "permutation_mean": 394.847619,
         "permutation_rank": 6,
         "readable": "学历要求",
         "shap_rank": 6
       },
       {
-        "feature": "benefit_count",
-        "mean_abs_shap": 730.249377,
-        "permutation_mean": 780.290404,
-        "permutation_rank": 5,
-        "readable": "福利项数量",
+        "feature": "is_senior",
+        "mean_abs_shap": 752.376369,
+        "permutation_mean": 261.493454,
+        "permutation_rank": 8,
+        "readable": "是否高级/资深岗",
         "shap_rank": 7
       },
       {
-        "feature": "is_senior",
-        "mean_abs_shap": 727.03723,
-        "permutation_mean": 270.688104,
-        "permutation_rank": 9,
-        "readable": "是否高级/资深岗",
+        "feature": "is_architect",
+        "mean_abs_shap": 602.545389,
+        "permutation_mean": 485.245914,
+        "permutation_rank": 5,
+        "readable": "是否架构岗",
         "shap_rank": 8
       },
       {
-        "feature": "is_architect",
-        "mean_abs_shap": 602.509123,
-        "permutation_mean": 346.473822,
+        "feature": "skill_count",
+        "mean_abs_shap": 497.195297,
+        "permutation_mean": 300.537867,
         "permutation_rank": 7,
-        "readable": "是否架构岗",
+        "readable": "技能标签数量",
         "shap_rank": 9
       },
       {
-        "feature": "skill_count",
-        "mean_abs_shap": 390.827153,
-        "permutation_mean": 292.017081,
-        "permutation_rank": 8,
-        "readable": "技能标签数量",
-        "shap_rank": 10
-      },
-      {
         "feature": "is_intern",
-        "mean_abs_shap": 83.847259,
-        "permutation_mean": 28.990586,
-        "permutation_rank": 11,
+        "mean_abs_shap": 83.856797,
+        "permutation_mean": 24.966921,
+        "permutation_rank": 10,
         "readable": "是否实习岗",
-        "shap_rank": 11
+        "shap_rank": 10
       },
       {
         "feature": "is_urgent",
         "mean_abs_shap": 0.0,
         "permutation_mean": 0.0,
-        "permutation_rank": 12,
+        "permutation_rank": 11,
         "readable": "是否急招",
-        "shap_rank": 12
+        "shap_rank": 11
       }
     ],
     "sample_rows": 300,
@@ -227,17 +219,17 @@
           "column": "city",
           "groups": {
             "一线": {
-              "mae": 6139.127082,
+              "mae": 6597.468806,
               "rows": 229,
               "target_mean": 23115.829694
             },
             "二线": {
-              "mae": 2335.117039,
+              "mae": 2611.297743,
               "rows": 78,
               "target_mean": 11115.384615
             },
             "新一线": {
-              "mae": 3955.481097,
+              "mae": 4025.835047,
               "rows": 1065,
               "target_mean": 15400.035211
             }
@@ -247,27 +239,27 @@
           "column": "experience",
           "groups": {
             "1-3年": {
-              "mae": 3472.289911,
+              "mae": 3559.817273,
               "rows": 480,
               "target_mean": 12920.833333
             },
             "3-5年": {
-              "mae": 4442.704251,
+              "mae": 4618.287694,
               "rows": 501,
               "target_mean": 18175.648703
             },
             "5-10年": {
-              "mae": 5503.823511,
+              "mae": 5784.470827,
               "rows": 145,
               "target_mean": 23655.172414
             },
             "应届/1年内": {
-              "mae": 3881.179747,
+              "mae": 4295.266931,
               "rows": 63,
               "target_mean": 12857.142857
             },
             "经验不限": {
-              "mae": 4636.255087,
+              "mae": 4678.007589,
               "rows": 158,
               "target_mean": 16893.544304
             }
@@ -275,14 +267,14 @@
         }
       },
       "test_metrics": {
-        "mae": 4227.832798,
-        "r2": 0.606092,
-        "rmse": 6543.7346
+        "mae": 4374.647162,
+        "r2": 0.579826,
+        "rmse": 6758.383312
       },
       "val_metrics": {
-        "mae": 4483.097909,
-        "r2": 0.56594,
-        "rmse": 6666.416427
+        "mae": 4581.539999,
+        "r2": 0.537888,
+        "rmse": 6878.462495
       }
     },
     "ridge": {
@@ -295,17 +287,17 @@
           "column": "city",
           "groups": {
             "一线": {
-              "mae": 6702.047181,
+              "mae": 6816.024335,
               "rows": 229,
               "target_mean": 23115.829694
             },
             "二线": {
-              "mae": 2725.822209,
+              "mae": 2609.867813,
               "rows": 78,
               "target_mean": 11115.384615
             },
             "新一线": {
-              "mae": 4390.76199,
+              "mae": 4391.105962,
               "rows": 1065,
               "target_mean": 15400.035211
             }
@@ -315,27 +307,27 @@
           "column": "experience",
           "groups": {
             "1-3年": {
-              "mae": 4015.10646,
+              "mae": 4040.67939,
               "rows": 480,
               "target_mean": 12920.833333
             },
             "3-5年": {
-              "mae": 4613.172234,
+              "mae": 4614.699055,
               "rows": 501,
               "target_mean": 18175.648703
             },
             "5-10年": {
-              "mae": 6165.981766,
+              "mae": 6201.485957,
               "rows": 145,
               "target_mean": 23655.172414
             },
             "应届/1年内": {
-              "mae": 4500.306725,
+              "mae": 4437.035287,
               "rows": 63,
               "target_mean": 12857.142857
             },
             "经验不限": {
-              "mae": 5249.070169,
+              "mae": 5302.482953,
               "rows": 158,
               "target_mean": 16893.544304
             }
@@ -343,20 +335,20 @@
         }
       },
       "test_metrics": {
-        "mae": 4681.883714,
-        "r2": 0.554854,
-        "rmse": 6956.315754
+        "mae": 4694.582443,
+        "r2": 0.548174,
+        "rmse": 7008.320691
       },
       "val_metrics": {
-        "mae": 4889.413736,
-        "r2": 0.518496,
-        "rmse": 7021.29923
+        "mae": 4886.065581,
+        "r2": 0.515211,
+        "rmse": 7045.213553
       }
     }
   },
   "primary_metric": "mae",
   "production_model": "histgb",
-  "production_selection": "自动选择：验证集 mae 最小者（histgb = 4483.0979）；测试集不参与选择（B6 测试集只用一次）。",
+  "production_selection": "自动选择：验证集 mae 最小者（histgb = 4581.5400）；测试集不参与选择（B6 测试集只用一次）。",
   "secondary_metrics": [
     "rmse",
     "r2"

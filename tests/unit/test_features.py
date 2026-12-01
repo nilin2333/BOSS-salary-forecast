@@ -23,7 +23,6 @@ def _frame() -> pd.DataFrame:
             "工作经验": ["5-10年", "实习", "1-3年", "3-5年"],
             "学历要求": ["本科", "未知", "大专", "本科"],
             "技能要求": ["Java MySQL Redis", "功能测试", None, "Java"],
-            "福利": ["五险一金，年终奖，带薪年假", None, "五险一金", "股票，年终奖"],
         }
     )
 
@@ -46,7 +45,6 @@ def test_title_flags() -> None:
 def test_counts_handle_missing_and_separators() -> None:
     features = build_features(_frame())
     assert features["skill_count"].tolist() == [3, 1, 0, 1]
-    assert features["benefit_count"].tolist() == [3, 0, 1, 2]
 
 
 def test_categorical_passthrough() -> None:
@@ -80,6 +78,6 @@ def test_build_features_output_has_no_banned_columns() -> None:
 
 
 def test_build_features_reports_missing_source_column() -> None:
-    frame = _frame().drop(columns=["福利"])
+    frame = _frame().drop(columns=["技能要求"])
     with pytest.raises(SchemaError, match="缺少原始列"):
         build_features(frame)

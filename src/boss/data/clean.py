@@ -323,13 +323,13 @@ def clean_jobs(
         f"天/周→实习 {days_rows} 行；应届/1年以内归并 {fresh_rows} 行",
     )
 
-    # R7：福利缺失只记录，不删样本
+    # R7：福利缺失只记录，不删样本（该列不参与建模）
     missing_benefits = int(work["福利"].isna().sum()) if "福利" in work.columns else 0
     miss_rate = missing_benefits / len(work) if len(work) else 0.0
     report.add(
         "R7",
         "福利缺失",
-        "保留，派生时记 0 项",
+        "保留，不参与建模",
         missing_benefits,
         f"缺失率 {miss_rate:.2%}",
     )

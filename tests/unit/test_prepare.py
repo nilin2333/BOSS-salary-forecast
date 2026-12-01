@@ -26,7 +26,6 @@ LABEL_FEATURES = [
     ("experience", "工作经验", "categorical", "工作经验"),
     ("education", "学历要求", "categorical", "学历要求"),
     ("skill_count", "技能要求", "int", "技能标签数量"),
-    ("benefit_count", "福利", "int", "福利项数量"),
 ]
 
 
@@ -115,7 +114,6 @@ def _features_config(*, leaky: bool = False) -> dict[str, object]:
         },
         {"name": "学历要求", "dtype": "categorical", "required": True, "allowed": ["本科"]},
         {"name": "技能要求", "dtype": "string", "required": True},
-        {"name": "福利", "dtype": "string", "required": True},
     ]
     model_features = [
         {"name": name, "source": source, "dtype": dtype, "label": label}

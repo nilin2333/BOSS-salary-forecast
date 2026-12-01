@@ -50,11 +50,11 @@
         "rule_id": "R6"
       },
       {
-        "action": "保留，派生时记 0 项",
+        "action": "保留，不参与建模",
         "affected_rows": 2000,
         "description": "福利缺失",
         "detail": "缺失率 21.87%",
-        "log_line": "[R7] 福利缺失｜保留，派生时记 0 项｜影响 2000 行：缺失率 21.87%",
+        "log_line": "[R7] 福利缺失｜保留，不参与建模｜影响 2000 行：缺失率 21.87%",
         "rule_id": "R7"
       },
       {
@@ -84,14 +84,14 @@
     ],
     "total_input_rows": 15897
   },
-  "config_fingerprint": "8aef1bd081cf73a2fc657f3fe26c28b8ac253cab364276f60a01fa26052c42d6",
+  "config_fingerprint": "a5219c6df112d5bc9dea906d10fb20340a1d68d2a3c6170c397860c5aff33a56",
   "dataset": "boss-monthly-salary",
   "entity_keys": [
     "公司名称",
     "职位",
     "地区"
   ],
-  "features_fingerprint": "7b9109175e923aed1fc8e00922451adb29190b386f2e245cbd89701f8083d162",
+  "features_fingerprint": "1b42e168a257b2b9f7da342fc466a499929d99f8b60f4a1e12dad82e61291d5e",
   "input_fields": [
     "职位",
     "地区",
@@ -99,8 +99,7 @@
     "公司规模",
     "工作经验",
     "学历要求",
-    "技能要求",
-    "福利"
+    "技能要求"
   ],
   "label": {
     "annual_months": 12,
@@ -125,8 +124,7 @@
     "company_size",
     "experience",
     "education",
-    "skill_count",
-    "benefit_count"
+    "skill_count"
   ],
   "provenance": {
     "filename": "boss直聘数据.xlsx",

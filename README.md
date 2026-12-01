@@ -102,7 +102,7 @@ uv run boss predict --input samples.csv --explain
 
 预期：`explain` 打印 `加和校验：OK (diff ≤ 1e-6)` 与 Top-5 影响因素；`predict` 逐行输出
 `prediction / decision / explanation` 的 JSON。`samples.csv` 的列名就是
-`configs/features.yaml` 的 8 个 `input_fields`；删掉任意一列再跑，退出码 2 并指出字段名。
+`configs/features.yaml` 的 7 个 `input_fields`；删掉任意一列再跑，退出码 2 并指出字段名。
 
 ## 启动推理服务
 
@@ -154,7 +154,7 @@ curl.exe http://127.0.0.1:8000/health
 curl.exe http://127.0.0.1:8000/schema
 
 $body = @'
-{"职位":"Python后端工程师","地区":"北京","公司类型":"互联网","公司规模":"100-499","工作经验":"3-5年","学历要求":"本科","技能要求":"Python,MySQL","福利":"五险一金"}
+{"职位":"Python后端工程师","地区":"北京","公司类型":"互联网","公司规模":"100-499","工作经验":"3-5年","学历要求":"本科","技能要求":"Python,MySQL"}
 '@
 $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/predict `
   -ContentType 'application/json; charset=utf-8' `
@@ -164,7 +164,7 @@ $r | ConvertTo-Json -Depth 6
 
 预期：
 - `/health` 返回 `status=ok` 与模型名、版本、配置/数据指纹；
-- `/predict` 返回 `prediction.value`（元/月）、`decision`、`explanation`（基准值 + 12 个特征贡献）；
+- `/predict` 返回 `prediction.value`（元/月）、`decision`、`explanation`（基准值 + 11 个特征贡献）；
 - 缺字段 → **422**，响应体 `field` 指名字段；未知字段同样 422；
 - 批量超过 1000 条 → **413**；没有可用模型包 → **503**；
 - 浏览器打开 `http://127.0.0.1:8000/` 可看到表单页，控件由 `/schema` 生成。

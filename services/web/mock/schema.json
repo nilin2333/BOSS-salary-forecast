@@ -65,15 +65,6 @@
       "widget": "text",
       "allowed": null,
       "help": "空格分隔的技能标签；值可为空"
-    },
-    {
-      "name": "福利",
-      "label": "福利",
-      "dtype": "string",
-      "required": true,
-      "widget": "text",
-      "allowed": null,
-      "help": "中文逗号分隔的福利项；缺失记 0 项"
     }
   ]
 }

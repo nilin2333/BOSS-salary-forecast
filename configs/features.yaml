@@ -57,12 +57,6 @@ input_fields:
     label: 技能要求
     note: 空格分隔的技能标签（中位 5 个、最多 18 个）；派生 skill_count。值可为空
 
-  - name: 福利
-    dtype: string
-    required: true
-    label: 福利
-    note: 中文逗号分隔的福利项；派生 benefit_count。缺失 2,001 行（21.88%），缺失记 0 项
-
 # ---------------------------------------------------------------------------
 # 2) 模型列：build_features 的输出，顺序即模型输入顺序。
 #    source 指原始字段；新列必须同时改 build.py 的 MODEL_COLUMNS 与 names.py。
@@ -117,10 +111,6 @@ model_features:
     source: 技能要求
     dtype: int
     label: 技能标签数量
-  - name: benefit_count
-    source: 福利
-    dtype: int
-    label: 福利项数量
 
 # ---------------------------------------------------------------------------
 # 3) 禁用列：不得进入 build_features 的输出，也不得出现在 model_features。

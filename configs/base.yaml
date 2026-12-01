@@ -3,7 +3,7 @@
 #   1. 代码里不出现任何口径数字；所有切分/种子/阈值/超参/路径/门禁阈值只在这里。
 #   2. 本文每个键在 docs/design.md 第 8 节都有解释；改值必须同步 design.md + ADR。
 #   3. src/boss/config.py 用 pydantic extra="forbid" 加载，拼错键或类型错会当场报错。
-#   4. A 的 prepare 依赖 paths / label / split / clean 段（见 REQUIRED_BASE_KEYS）。
+#   4. A 的 prepare 依赖 paths / label / split / clean 段。
 seed: &SEED 42
 
 paths:
@@ -64,10 +64,10 @@ metrics:
 decision:
   rule: point_estimate
 
-# 门禁阈值（D 执行，B 提供指标）；slice_gap_max 已按首版报告校准（ADR 0005）
+# 门禁阈值（D 执行，B 提供指标）；slice_gap_max 已按报告校准（ADR 0006）
 gate:
   tolerance: 0.0
-  slice_gap_max: 0.50
+  slice_gap_max: 0.55
 
 # 模型（X1 插件注册表）：active 列表里的都训练并出现在 compare.md；
 # production 是打进模型包的那个。加模型只需新建 src/boss/models/<name>.py

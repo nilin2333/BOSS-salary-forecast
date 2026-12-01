@@ -20,7 +20,6 @@ READABLE_NAMES: dict[str, str] = {
     "experience": "工作经验",
     "education": "学历要求",
     "skill_count": "技能标签数量",
-    "benefit_count": "福利项数量",
 }
 
 

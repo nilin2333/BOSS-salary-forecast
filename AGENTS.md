@@ -8,7 +8,7 @@
 
 - 从 BOSS 直聘岗位发布页上可见的结构化字段，预测**岗位薪资区间内的最高月薪**（`monthly_salary_max`，元/月），
   并给出每个特征把预测值推高或拉低了多少（SHAP，单位同为元/月）。
-- 输入字段只有 `configs/features.yaml` 的 `input_fields`（职位、地区、公司类型/规模、经验、学历、技能、福利）；
+- 输入字段只有 `configs/features.yaml` 的 `input_fields`（职位、地区、公司类型/规模、经验、学历、技能）；
   进模型的列只有该文件的 `model_features`。**不在别处维护第二份字段清单。**
 - 不做：高薪概率、薪资档位分类、预测区间、薪资趋势、因果结论。
 - 分层：`data` / `features`（A）→ `models` / `evaluation` / `explain`（B）→ `bundle` / `predict`（C）→ `registry` / `service` / `web`（D）。

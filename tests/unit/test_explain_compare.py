@@ -33,7 +33,6 @@ def _make(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
             "experience": g.choice(["1-3年", "3-5年", "5-10年"], n),
             "education": g.choice(["本科", "硕士"], n),
             "skill_count": g.integers(0, 12, n),
-            "benefit_count": g.integers(0, 15, n),
         }
     )
     df = df[list(FEATURE_ORDER)]

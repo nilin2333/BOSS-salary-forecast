@@ -50,7 +50,6 @@ def _raw_frame(n: int = 80, seed: int = 5) -> pd.DataFrame:
             "工作经验": g.choice(_EXPS, n),
             "学历要求": g.choice(_EDUS, n),
             "技能要求": g.choice(["Python SQL", "Java", ""], n),
-            "福利": g.choice(["五险一金 年终奖", ""], n),
         }
     )
 
@@ -93,7 +92,6 @@ def _record() -> dict[str, Any]:
         "工作经验": "3-5年",
         "学历要求": "硕士",
         "技能要求": "Python SQL",
-        "福利": "五险一金",
     }
 
 
@@ -219,7 +217,6 @@ def test_empty_value_for_categorical_field_is_rejected(bundle: Bundle) -> None:
 def test_free_text_field_may_be_empty(bundle: Bundle) -> None:
     record = _record()
     record["技能要求"] = ""
-    record["福利"] = ""
 
     assert isinstance(predict_one(bundle, record, explain=False)["prediction"], float)
 

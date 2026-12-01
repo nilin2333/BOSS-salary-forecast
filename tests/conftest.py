@@ -40,7 +40,6 @@ def _feature_frame(rows: int = 24) -> pd.DataFrame:
         "is_intern": [0] * rows,
         "is_urgent": [int(index % 4 == 0) for index in range(rows)],
         "skill_count": [2 + index % 4 for index in range(rows)],
-        "benefit_count": [index % 3 for index in range(rows)],
     }
     return pd.DataFrame(data)[list(MODEL_COLUMNS)]
 

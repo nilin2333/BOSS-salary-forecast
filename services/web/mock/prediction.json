@@ -11,7 +11,7 @@
   },
   "decision": {"rule": "point_estimate", "unit": "cny_per_month"},
   "explanation": {
-    "expected_value": 16225.84,
+    "expected_value": 16420.84,
     "unit": "cny_per_month",
     "contributions": [
       {"feature": "title_type", "readable": "职位类型", "value": 320.5},
@@ -24,8 +24,7 @@
       {"feature": "company_size", "readable": "公司规模", "value": 610.0},
       {"feature": "experience", "readable": "工作经验", "value": 1643.44},
       {"feature": "education", "readable": "学历要求", "value": 540.0},
-      {"feature": "skill_count", "readable": "技能标签数量", "value": 219.5},
-      {"feature": "benefit_count", "readable": "福利项数量", "value": 195.0}
+      {"feature": "skill_count", "readable": "技能标签数量", "value": 219.5}
     ]
   }
 }

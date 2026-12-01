@@ -1,10 +1,5 @@
 "use strict";
 
-// Day2 页面骨架：接口契约与 docs/specs/serve.md 一致。
-// 真实模式直接请求 /schema /health /predict；
-// 加 ?mock=1（或 error / offline / unavailable）时走 services/web/mock 下的静态夹具，
-// 便于在服务端（Day3）完成前验证页面与四态。字段一律来自 schema，不在前端抄写。
-
 const MOCK_MODE = new URLSearchParams(window.location.search).get("mock");
 const UNIT_LABELS = { cny_per_month: "元/月" };
 const numberFormat = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 0 });
@@ -21,7 +16,6 @@ const DEMO_VALUES = {
   工作经验: "3-5年",
   学历要求: "本科",
   技能要求: "Python, Go, MySQL, Redis",
-  福利: "五险一金, 年终奖, 带薪年假",
 };
 
 document.addEventListener("DOMContentLoaded", () => {
