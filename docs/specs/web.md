@@ -125,7 +125,7 @@ uv run python -m http.server 8123 --directory services/web
 | 422 高亮 | 不选「地区」直接提交 | 状态 3：`code=validation_error`、`field=地区`；该下拉框红框且 `aria-invalid=true`；焦点落在它上面 |
 | 服务连不上 | 填表 → 停服务 → 提交 → 重启 → 点「重试」 | 先进入状态 4 且输入保留；重试后回到状态 2，输入仍在 |
 | 503 | 用无模型包的测试 app 打开页面 | `/health` 503 → 状态 3，横幅显示 `bundle_unavailable` 与「重试」 |
-| 四态截图 | 按上表复现并截图 | `docs/screenshots/web-loading.png`、`web-empty.png`、`web-error.png`、`web-offline.png` 四张，命名固定，进 Git |
+| 自动化验收 | `uv run pytest tests/acceptance/test_web.py -q` | 5 passed；覆盖页面可达、静态资源、schema 驱动、四态入口、批量入口已移除 |
 | 控制台干净 | 走完四态 | 无未捕获异常、无 404 资源 |
 
 ## 错误契约（前端）
@@ -142,5 +142,5 @@ uv run python -m http.server 8123 --directory services/web
 |---|---|---|
 | D：服务接口 | `/schema` 必须给 `fields[].{name,label,widget,allowed,required,help}`、`target.unit`；`/predict` 返回 `prediction` / `decision` / `explanation`；错误体统一（见 [serve.md](serve.md)） | 本组内部，先接口后页面 |
 | D：静态挂载 | FastAPI 先注册 API 路由，再把 `services/web` 挂 `/`（`html=True`），`/predict` 等不被静态文件遮住 | 本组内部 |
-| 截图 | 四态截图由手测产生，放 `docs/screenshots/`，提交进 Git 作为证据 | 实现后 |
+| 自动化测试 | 四态与 schema 驱动由 `tests/acceptance/test_web.py` 覆盖，已接入 `scripts/ci.py`；不依赖人工截图 | 已实现 |
 | 不需要的依赖 | 不新增前端依赖，因此不涉及 `pyproject.toml`（C 的文件） | — |

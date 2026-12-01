@@ -31,3 +31,6 @@ htmlcov/
 
 # 工具生成的分享包（HTML 预览产物）
 .trae-html-share-packages/
+
+# 报告图片由 `boss explain` 生成，不进 Git（reports/ 只提交纯文本）
+/reports/shap/*.png

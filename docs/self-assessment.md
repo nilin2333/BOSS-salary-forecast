@@ -94,7 +94,7 @@
 |---|---|---|---|
 | M3 配置与可复现 | `configs/base.yaml`、`src/boss/config.py`、`src/boss/evaluation/train.py` | `uv run pytest tests/unit/test_config.py tests/unit/test_train_repro.py -q` | 全绿；拼错键/错类型抛 `ConfigError` 并指出键名；连跑两次 `boss train` 后 `reports/eval.json` 哈希一致 |
 | M5 训练、基线与评估 | `src/boss/evaluation/{train,metrics,decision,report,guard}.py`、`reports/eval.json`、`reports/compare.md` | `uv run boss train` | `dummy`/`ridge`/`histgb` 同表；MAE/RMSE/R² 三项；生产模型按验证集主指标选；测试集由 `SealedTestSet` 只取一次 |
-| M6 模型解释 | `src/boss/explain/*`、`tests/unit/test_explain_additivity.py`、`reports/shap/global_beeswarm.png` | `uv run boss explain --index 0` | 打印 `加和校验：OK`，`diff ≤ explain.additivity_tolerance`；`reports/eval.md` 有 SHAP 与置换重要性对照及差异原因 |
+| M6 模型解释 | `src/boss/explain/*`、`tests/unit/test_explain_additivity.py`、`reports/shap/`（运行后生成） | `uv run boss explain --index 0` | 打印 `加和校验：OK`，`diff ≤ explain.additivity_tolerance`；`reports/eval.md` 有 SHAP 与置换重要性对照及差异原因 |
 
 ### 2. 扩展项：多模型对比与插件注册表（X1）
 
@@ -130,7 +130,12 @@
 | X9 第一档：注册表 + challenger/champion 别名 | `src/boss/registry/{store,audit}.py`、`models/registry/aliases.json`、`docs/specs/registry.md` | `uv run boss registry add --bundle models/bundle-histgb --actor test --reason 验收` | 退出码 0；生成 `histgb/vN`，challenger 指向它 |
 | X9 第二档：三条门禁、晋升/回退、审计先行 | `src/boss/registry/{gate,store}.py`、`tests/acceptance/test_registry_gate.py` | `uv run pytest tests/acceptance/test_registry_gate.py -q` | 全绿；基线/现任/切片任一不过即拒绝晋升；回退一条命令；每次状态变化先写 `audit.jsonl` |
 
-### 4. 暂不认领
+### 4. 扩展项：页面（X10）
 
-- 页面（X10）：`services/web/` 与 `docs/specs/web.md` 已实现，但没有自动化测试，按「有测试并进质量门」的条件暂不认领。
+| 扩展项 | 证据 | 验证命令 | 预期 |
+|---|---|---|---|
+| X10：单条评估页面 + 四态 + schema 驱动 | `services/web/{index.html,app.js,styles.css}`、`tests/acceptance/test_web.py`、`docs/specs/web.md` | `uv run pytest tests/acceptance/test_web.py -q` | 全绿；页面与静态资源 200；`/schema` 生成 8 个控件；加载/空/出错/离线四态入口存在 |
+
+### 5. 暂不认领
+
 - 漂移检测（X12）、可观测性（X14）：未实现，不认领。
