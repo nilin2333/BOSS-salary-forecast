@@ -1,9 +1,9 @@
-"""B：评估报告生成（任务 M5 / X1）。
+"""评估报告生成。
 
 产出三份文件，全部由代码生成、数字可重算：
 - ``reports/eval.json`` 机器读（含基线行、主/辅指标、点预测规则、切片、指纹）；
 - ``reports/eval.md``   人读一页摘要；
-- ``reports/compare.md`` 多模型对比表（X1 第一档）。
+- ``reports/compare.md`` 多模型对比表。
 
 确定性：无时间戳、键排序、浮点统一保留 6 位 → 同配置连跑两次文件逐位一致。
 
@@ -35,10 +35,7 @@ def _ratio_label(cfg: AppConfig) -> str:
 
 
 def _model_kind(name: str, model_entry: dict[str, Any]) -> str:
-    """模型类型标签：优先读模型结果里的 kind（来自插件），缺失再退回已知名，最后原样显示。
-
-    这样新增模型只需在工厂里带 kind，调用方不用改 report 代码（遵守 X1 插件原则）。
-    """
+    """模型类型标签：优先读模型结果里的 kind（来自插件），缺失再退回已知名，最后原样显示。"""
 
     kind = model_entry.get("kind")
     if isinstance(kind, str) and kind:
@@ -140,7 +137,7 @@ def render_eval_md(report: dict[str, Any], cfg: AppConfig) -> str:
                     f"MAE {g[primary]:.2f} {unit}"
                 )
     lines.append("")
-    lines.append("## 全局解释：SHAP 与置换重要性对照（B8）")
+    lines.append("## 全局解释：SHAP 与置换重要性对照")
     lines.append("")
     compare = report.get("explain_compare")
     if not compare:
@@ -185,7 +182,7 @@ def render_eval_md(report: dict[str, Any], cfg: AppConfig) -> str:
 def render_compare_md(report: dict[str, Any], cfg: AppConfig) -> str:
     unit = cfg.label.display_unit
     lines: list[str] = []
-    lines.append("# 多模型对比（X1）")
+    lines.append("# 多模型对比")
     lines.append("")
     lines.append(
         f"同口径、同切分（{_ratio_label(cfg)}）下训练，按**验证集**主指标选出生产模型；"

@@ -2,7 +2,7 @@
 
 先写卡再写码；每张卡的验收表就是对应测试的依据。入口命令见下；具体验收点在各自卡片里。
 
-| 规格卡 | 对应阶段 | 验收命令 |
+| 规格卡 | 范围 | 验收命令 |
 |---|---|---|
 | [prepare.md](prepare.md) | 数据准备与数据集契约 | `uv run boss prepare` |
 | [train.md](train.md) | 训练、基线与评估 | `uv run boss train` |

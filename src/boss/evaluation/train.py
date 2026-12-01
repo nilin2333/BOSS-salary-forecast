@@ -1,7 +1,7 @@
-"""B：训练编排（任务 M3 + M5 + X1）。
+"""训练编排。
 
-流程：读切分数据 → build_features（复用 A）→ 同口径训练全部 active 模型
-→ 验证集上记录点预测口径 → 测试集评估一次 → 写 eval.json / eval.md / compare.md
+流程：读切分数据 → build_features → 同口径训练全部 active 模型
+→ 验证集上定生产模型 → 测试集评估一次 → 写 eval.json / eval.md / compare.md
 → 调 bundle.save 打生产模型包。
 
 可复现：所有随机操作从 base.yaml 的 seed 取；配置指纹写进报告与包；
@@ -98,8 +98,7 @@ def select_production(
     declared = cfg.models.production
     if declared is None:
         reason = (
-            f"自动选择：验证集 {primary} 最小者（{best} = {best_score:.4f}）；"
-            "测试集不参与选择（B6 测试集只用一次）。"
+            f"自动选择：验证集 {primary} 最小者（{best} = {best_score:.4f}）；测试集不参与选择。"
         )
         return best, reason
 
@@ -132,7 +131,7 @@ def train_production_model(
 
     供 ``boss explain`` 在 ``models.production is null`` 且没有现成模型包时使用：
     与 ``run_train`` 同一套选择规则（``select_production``），但**不碰测试集、不写报告**，
-    避免在训练之外重复消费测试集（B6）。返回 ``(模型, 生产名, 选择依据)``。
+    避免在训练之外重复消费测试集。返回 ``(模型, 生产名, 选择依据)``。
     """
 
     scored: dict[str, Any] = {}
@@ -167,7 +166,7 @@ def train_and_evaluate(
     回归任务直接比较点预测：预测值即月薪（元/月），无阈值、无概率。
     纯函数（无 IO），便于在无真实数据时用合成数据单测可复现性。
 
-    B6「测试集只用一次」：``x_test`` 可传 ``SealedTestSet``（推荐，生产路径即如此），
+    测试集只用一次：``x_test`` 可传 ``SealedTestSet``（推荐，生产路径即如此），
     也可传普通 DataFrame + ``y_test``。密封件在这里被取用**一次**，之后复用到每个模型，
     重复读取直接抛 ``GuardedTestSetError``。
     """
@@ -264,12 +263,12 @@ def compare_global_importance(
     cfg: AppConfig,
     sample_rows: int | None = None,
 ) -> dict[str, Any]:
-    """B8：SHAP 平均|贡献| 与 置换重要性 对照，产出可写进报告的表格数据。
+    """SHAP 平均|贡献| 与 置换重要性 对照，产出可写进报告的表格数据。
 
     背景数据只从训练集随机采样（不碰测试集）；对照表按 SHAP 排名排列，
     额外记录置换排名，供 eval.md 说明两者差异的原因。纯函数（无 IO）。
 
-    采样行数与置换重复次数都从 ``cfg.explain`` 取，不写死字面量（M3 单一真相）。
+    采样行数与置换重复次数都从 ``cfg.explain`` 取，不写死字面量。
     """
 
     if sample_rows is None:
@@ -423,7 +422,7 @@ def _save_bundle_best_effort(
     data_fp: str,
     background: pd.DataFrame | None = None,
 ) -> None:
-    """train 末尾调 bundle.save（C 负责）：模型 + 训练快照 + SHAP 背景数据一起打包。
+    """train 末尾调 bundle.save：模型 + 训练快照 + SHAP 背景数据一起打包。
 
     ``background`` 传训练集采样（``sample_background``），推理侧解释才不会去现采或碰测试集。
     """

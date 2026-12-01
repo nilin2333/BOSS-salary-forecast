@@ -1,4 +1,4 @@
-"""D：服务统一错误体（serve.md「错误码表」）。
+"""服务统一错误体（serve.md「错误码表」）。
 
 ``code`` / ``status`` / ``field`` 是前端与测试断言的三个字段；
 ``ServiceError`` 由 main.py 的 handler 渲染成 ``{"code","message","field"?}``。

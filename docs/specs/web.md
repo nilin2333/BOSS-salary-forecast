@@ -1,6 +1,6 @@
-# 规格卡：推理页面（D｜`services/web`）
+# 规格卡：推理页面（`services/web`）
 
-> 负责人：D　实现：[index.html](../../services/web/index.html)、[app.js](../../services/web/app.js)、[styles.css](../../services/web/styles.css)、[mock/](../../services/web/mock/)；由 [service/main.py](../../src/boss/service/main.py) 以静态文件挂在 `/`
+> 实现：[index.html](../../services/web/index.html)、[app.js](../../services/web/app.js)、[styles.css](../../services/web/styles.css)、[mock/](../../services/web/mock/)；由 [service/main.py](../../src/boss/service/main.py) 以静态文件挂在 `/`
 > 上游契约：[serve.md](serve.md)（`/schema`、`/predict`、`/health`、错误码表）
 
 ## 目标
@@ -58,7 +58,7 @@ uv run python -m http.server 8123 --directory services/web
 
 - 不带 `?mock` 时走真实接口，路径与 [serve.md](serve.md) 一致。
 - `mock/schema.json` 只是演示夹具；字段真相仍是 `features.yaml`，以真实 `/schema` 响应为准。
-- 页面内置「填入示例」按钮：按字段写入预置示例值；未覆盖字段回落到下拉首项或通用文本。
+- 页面内置「填入示例」按钮：按字段写入预置示例值，未覆盖字段回落到通用示例文本。
 
 ## 控件生成规则（唯一来源 `/schema`）
 
@@ -135,11 +135,9 @@ uv run python -m http.server 8123 --directory services/web
 | `code=bundle_unavailable`（503） | 状态 3 + 「重试」；不展示旧预测 |
 | `fetch` 抛错（无响应） | 状态 4；不把网络错误伪装成业务错误 |
 
-## 已知依赖与握手
+## 已知依赖
 
-| 依赖 | 内容 | 谁先谁后 |
-|---|---|---|
-| D：服务接口 | `/schema` 必须给 `fields[].{name,label,widget,allowed,required,help}`、`target.unit`；`/predict` 返回 `prediction` / `decision` / `explanation`；错误体统一 | 本组内部，先接口后页面 |
-| D：静态挂载 | FastAPI 先注册 API 路由，再把 `services/web` 挂 `/`（`html=True`），API 不被静态文件遮住 | 本组内部 |
-| 自动化测试 | 四态与 schema 驱动由 `tests/acceptance/test_web.py` 覆盖，已接入 `scripts/ci.py`；不依赖人工截图 | 已实现 |
-| 不需要的依赖 | 不新增前端依赖，不涉及 `pyproject.toml` | — |
+- 服务接口：`/schema` 必须给 `fields[].{name,label,widget,allowed,required,help}`、`target.unit`；`/predict` 返回 `prediction` / `decision` / `explanation`；错误体统一。
+- 静态挂载：FastAPI 先注册 API 路由，再把 `services/web` 挂 `/`（`html=True`），API 不被静态文件遮住。
+- 自动化测试：四态与 schema 驱动由 `tests/acceptance/test_web.py` 覆盖，已接入 `scripts/ci.py`；不依赖人工截图。
+- 前端不新增依赖，不涉及 `pyproject.toml`。

@@ -1,4 +1,4 @@
-"""D：服务启动装载与六项核对（serve.md「启动与版本选择」）。
+"""服务启动装载与六项核对（serve.md「启动与版本选择」）。
 
 模型来源优先级：``--bundle`` > registry 的 champion > ``models/bundle-<production>``。
 任何一项核对不符都抛 ``BundleStartupError``，由 CLI 打印后以退出码 2 结束，

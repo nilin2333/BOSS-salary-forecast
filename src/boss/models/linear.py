@@ -1,4 +1,4 @@
-"""B：线性回归模型（岭回归，任务 M5 / X1）。"""
+"""线性回归模型（岭回归）。"""
 
 from __future__ import annotations
 

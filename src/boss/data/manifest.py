@@ -1,7 +1,7 @@
-"""A：数据集 manifest（任务 M4 / A7）。
+"""数据集 manifest。
 
 记录各切分行数、标签分布、列清单、内容指纹、配置指纹、原始文件 sha256 与清洗日志。
-不写时间戳：同一份输入 + 同一份配置，manifest 必须逐字节一致（M3 可复现要求）。
+不写时间戳：同一份输入 + 同一份配置，manifest 必须逐字节一致。
 """
 
 from __future__ import annotations

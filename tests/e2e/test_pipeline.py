@@ -1,7 +1,7 @@
-"""C（M8）：端到端冒烟——合成小数据跑 prepare → train → predict。
+"""端到端冒烟：合成小数据跑 prepare → train → predict。
 
-原则（任务书 M8）：**测试不读真实数据**。这里现造 1500 行「原始表」写成 xlsx，
-用临时 base.yaml 把路径指到 tmp，再用仓库里的 features.yaml（A 的口径）跑完整条流水线：
+原则：**测试不读真实数据**。这里现造 1500 行「原始表」写成 xlsx，
+用临时 base.yaml 把路径指到 tmp，再用仓库里的 features.yaml 跑完整条流水线：
 
     prepare（清洗/切分/manifest） → train（报告 + 模型包） → predict（预测 + 解释）
 
@@ -61,7 +61,7 @@ def _raw_jobs(n: int = 1500, seed: int = 17) -> pd.DataFrame:
 
 
 def _write_config(tmp: Path, raw_path: Path) -> Path:
-    """把仓库 base.yaml 拷一份，只覆盖路径与模型口径（features.yaml 仍用仓库里 A 的那份）。"""
+    """把仓库 base.yaml 拷一份，只覆盖路径与模型口径（features.yaml 仍用仓库里的那份）。"""
 
     base: dict[str, Any] = yaml.safe_load(DEFAULT_BASE_CONFIG.read_text(encoding="utf-8"))
     processed = tmp / "data" / "processed"
@@ -183,7 +183,7 @@ def test_predict_rejects_missing_column(pipeline: dict[str, Any]) -> None:
 
 
 def test_manifest_and_bundle_fingerprints_are_linked(pipeline: dict[str, Any]) -> None:
-    """M4 → M7 的链：manifest 的配置指纹要与模型包里的一致（证明用的是同一份口径）。"""
+    """manifest 的配置指纹要与模型包里的一致（证明用的是同一份口径）。"""
 
     tmp: Path = pipeline["tmp"]
     manifest = json.loads((tmp / "data" / "manifest.json").read_text(encoding="utf-8"))

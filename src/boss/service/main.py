@@ -1,7 +1,7 @@
-"""D：推理服务（serve.md）。
+"""推理服务（serve.md）。
 
 四个业务接口：``/health``、``/schema``、``/predict``、``/predict/batch``；
-请求模型与页面控件都由 ``features.yaml`` 运行时推导，服务只调 C 的
+请求模型与页面控件都由 ``features.yaml`` 运行时推导，服务只调
 ``predict_one / predict_many``，不重算特征、不读训练路径。
 """
 

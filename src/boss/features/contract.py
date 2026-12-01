@@ -1,7 +1,7 @@
-"""C：特征清单的只读契约（predict 与服务共用，不碰训练路径）。
+"""特征清单的只读契约（predict 与服务共用，不碰训练路径）。
 
-``configs/features.yaml`` 的唯一真相仍是 A 的 ``data/schema.py``（prepare 校验用）。
-但推理侧（C 的 ``predict``、D 的 ``/schema`` 与请求模型）不许 import ``data``（分层契约），
+``configs/features.yaml`` 的唯一真相仍是 ``data/schema.py``（prepare 校验用）。
+但推理侧（``predict``、``/schema`` 与请求模型）不许 import ``data``（分层契约），
 所以这里只读 A 声明的那几段：
 
 - ``input_fields``：预测时点可得的原始字段（字段名、类型、是否必填、取值域）；

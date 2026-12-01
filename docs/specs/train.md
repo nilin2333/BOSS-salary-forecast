@@ -1,17 +1,17 @@
-# 规格卡：train（B 负责，M3 + M5 + X1）
+# 规格卡：train（训练与评估）
 
 > 先写卡再写码；卡定义「怎样算完成」。
 
 ## 目标
 
-一条 `boss train`：读切分数据 → 复用 A 的 `build_features` → 同口径训练中位数基线 + 至少两个回归模型 → 验证集比较并选 production → 测试集评估一次 → 生成回归评估报告（含基线与切片）→ `bundle.save` 打模型包。配置拼错当场报错；同一配置连跑两次主指标逐位一致。
+一条 `boss train`：读切分数据 → 复用 `build_features` → 同口径训练中位数基线 + 至少两个回归模型 → 验证集比较并选 production → 测试集评估一次 → 生成回归评估报告（含基线与切片）→ `bundle.save` 打模型包。配置拼错当场报错；同一配置连跑两次主指标逐位一致。
 
 ## 只做
 
 - 训练与评估：`dummy`（`DummyRegressor(strategy="median")`）、`ridge`、`histgb` 三个回归模型，同切分同口径。
 - 目标：`monthly_salary_max`（元/月）；**不生成二分类标签、不输出概率**。
 - 指标：主 `mae`，辅 `rmse`、`r2`；基线与 ML 模型同表。
-- 切片：`city_tier`、`experience_segment`（来自 `features.yaml` 的 `slices`），每片报样本数、平均月薪、`mae`，供 D 的 `slice_gap_max` 门禁。
+- 切片：`city_tier`、`experience_segment`（来自 `features.yaml` 的 `slices`），每片报样本数、平均月薪、`mae`，供注册表 `slice_gap_max` 门禁。
 - 决策：回归点预测（`decision.rule=point_estimate`），不搜索、不保存阈值。
 - 预处理与模型同装一个 `Pipeline`，训练推理共用，随包保存。
 - 可复现：随机操作从 `base.yaml` 的 `seed` 取；配置指纹写进报告与包。

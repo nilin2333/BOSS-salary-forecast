@@ -1,4 +1,4 @@
-"""C：模型包落盘（任务 M7 导出）。
+"""模型包落盘。
 
 ``save_bundle`` 把「已拟合的 Pipeline + 训练口径快照 + 可选的 SHAP 背景数据」写成
 一个自校验的目录：``model.joblib`` + ``metadata.json``（+ ``background.parquet``）。

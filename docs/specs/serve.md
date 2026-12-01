@@ -1,6 +1,5 @@
-# 规格卡：推理服务 `boss serve`（D｜M10 服务）
+# 规格卡：推理服务 `boss serve`
 
-> 负责人：D　阶段：P0 定稿（先写卡再写码）
 > 实现：[service/main.py](../../src/boss/service/main.py)、[schemas.py](../../src/boss/service/schemas.py)、[errors.py](../../src/boss/service/errors.py)、[deps.py](../../src/boss/service/deps.py)、[cli.py](../../src/boss/cli.py) 的 `serve` 分支、[tests/acceptance/test_service.py](../../tests/acceptance/test_service.py)
 > 上位口径：[design.md](../design.md) §3.4（回归点预测）、§4（MAE）；[features.yaml](../../configs/features.yaml)（字段唯一真相）；[base.yaml](../../configs/base.yaml)（路径、单位、批量上限）
 
@@ -18,15 +17,15 @@
 
 ### 配置与数据（只读）
 
-| 输入 | 归属 | 本卡用到的键 |
-|---|---|---|
-| `configs/base.yaml` | B | `paths.models_dir`、`label.name`、`label.unit`、`metrics.primary`、`decision.rule`、`service.max_batch_size` |
-| `configs/features.yaml` | A | `input_fields`（`/schema` 与请求模型的唯一来源）、`model_features`（启动核对的唯一来源） |
-| 模型包目录 | C | `models/registry/<name>/<version>/`（champion）或 `models/bundle-<production>/` |
+| 输入 | 本卡用到的键 |
+|---|---|
+| `configs/base.yaml` | `paths.models_dir`、`label.name`、`label.unit`、`metrics.primary`、`decision.rule`、`service.max_batch_size` |
+| `configs/features.yaml` | `input_fields`（`/schema` 与请求模型的唯一来源）、`model_features`（启动核对的唯一来源） |
+| 模型包目录 | `models/registry/<name>/<version>/`（champion）或 `models/bundle-<production>/` |
 
 `service.max_batch_size` 是本模块唯一的运行参数数字，必须进 `base.yaml` 并由 `AppConfig` 校验（`extra="forbid"`）；缺失时启动抛 `ConfigError` 指出键名，**不默认 1000**。
 
-### C 提供的模型包契约（D 只消费）
+### 模型包契约（服务只消费）
 
 ```python
 from boss.bundle.load import load_bundle
@@ -47,7 +46,7 @@ loaded.metadata  # 下列字段必须齐全
 | `config_fingerprint` / `data_fingerprint` | `/health` 展示与排障；**不作为启动拦截条件** |
 | `dependencies` | `python`、`scikit-learn`、`pandas`、`numpy`、`shap` 版本字符串 |
 
-### C 提供的推理函数契约
+### 推理函数契约
 
 ```python
 from boss.predict import predict_one, predict_many
@@ -275,13 +274,9 @@ predict_many(loaded, records: list[dict], *, explain: bool = False) -> list[dict
 | `BundleStartupError` | deps 核对 | 启动失败，退出码 2 |
 | `ConfigError`（缺 `service.max_batch_size`） | `boss.config` | 启动失败，退出码 2，消息含键名 |
 
-## 已知依赖与握手
+## 已知依赖
 
-| 依赖 | 内容 | 谁先谁后 |
-|---|---|---|
-| C：模型包 | `bundle.save/load` + 上表 metadata 字段 | C → D |
-| C：推理函数 | `predict_one/predict_many` 返回上表结构 | C → D |
-| C：依赖 | `fastapi`、`uvicorn` 已锁定；TestClient 需 `httpx`（dev 组） | C |
-| B：配置 | `base.yaml` 的 `service.max_batch_size` 与 `AppConfig` 校验，同一次提交 | B → D |
-| A：字段 | `input_fields` / `model_features` 保持唯一真相；增删字段后服务与页面自动跟随 | 长期 |
-| 本组 | 门禁与注册表见 [registry.md](registry.md)；页面四态见 [web.md](web.md) | D 内部 |
+- 模型包：`bundle.save/load` + 上表 metadata 字段；推理函数 `predict_one/predict_many` 返回上表结构。
+- 依赖：`fastapi`、`uvicorn` 已锁定；TestClient 需 `httpx`（dev 组）。
+- 配置与字段：`service.max_batch_size` 与 `AppConfig` 校验同一次提交；`input_fields` / `model_features` 保持唯一真相，增删字段后服务与页面自动跟随。
+- 相关规格卡：门禁与注册表见 [registry.md](registry.md)，页面四态见 [web.md](web.md)。

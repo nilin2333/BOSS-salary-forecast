@@ -1,8 +1,8 @@
-# 规格卡：模型包（C｜M7）
+# 规格卡：模型包
 
 > 状态：**已实现**，`predict` 输入校验见 [predict.md](predict.md)。
-> 消费者：B（`train` 末尾 `save_bundle`）、D（`serve` 启动 `load_bundle`）。
-> 契约来源：[结构.md](../../结构.md) §2 分层契约、[serve.md](serve.md)「C 提供的模型包契约」。
+> 消费者：`train`（末尾 `save_bundle`）、`serve`（启动 `load_bundle`）。
+> 契约来源：[serve.md](serve.md)「模型包契约」。
 
 ## 1. 目标
 
@@ -36,7 +36,7 @@ models/bundle-<production>/          # 例：models/bundle-histgb/
 | `decision` | `{rule, unit}` | `base.yaml` 的 `decision.rule` | `rule` 与配置比对；`unit` 固定 `cny_per_month` |
 | `contribution_unit` | str | `label.unit` | 贡献单位，必须等于 `label.unit` |
 | `primary_metric` | str | `metrics.primary` | 与配置比对（门禁只读 eval.json 快照） |
-| `metrics` | `{val_metrics, test_metrics, slices}` | `reports/eval.json` 的生产模型条目 | 训练快照；`slices` 供门禁算最差切片，允许 B 追加 `kind` 等键 |
+| `metrics` | `{val_metrics, test_metrics, slices}` | `reports/eval.json` 的生产模型条目 | 训练快照；`slices` 供门禁算最差切片，允许报告追加 `kind` 等键 |
 | `config_fingerprint` | str(64 hex) | `config_fingerprint([base, features])` | `/health` 展示；**不作为启动拦截条件** |
 | `data_fingerprint` | str（`sha\|sha\|sha` 或空串） | `manifest.json` 三个切分的 `content_sha256` | 同上，仅供排障 |
 | `dependencies` | dict[str,str] | `collect_dependencies()` | `python/scikit-learn/pandas/numpy/shap`；比对**主次版本** |
@@ -69,8 +69,8 @@ class Bundle:
     background: Any = None
 ```
 
-- `save_bundle` 的 `metadata` 是 B 在 `train` 拼的字典（`model_name / features / decision / contribution_unit / primary_metric / metrics / config_fingerprint / data_fingerprint`）；`schema_version / bundle_id / version / feature_readable / dependencies / model_kind` 由本模块补齐，B 的调用点不用改。
-- `expected_features` 缺省取 `MODEL_COLUMNS`；D 的服务传 `features.yaml` 的 `model_features` 做启动核对。
+- `save_bundle` 的 `metadata` 是 `train` 拼的字典（`model_name / features / decision / contribution_unit / primary_metric / metrics / config_fingerprint / data_fingerprint`）；`schema_version / bundle_id / version / feature_readable / dependencies / model_kind` 由本模块补齐，`train` 的调用点不用改。
+- `expected_features` 缺省取 `MODEL_COLUMNS`；服务传 `features.yaml` 的 `model_features` 做启动核对。
 - 模型无 `predict`、目录/文件缺失、元数据被改坏，一律抛 `BundleError`。
 
 ## 5. 加载核对顺序（决定错误信息，不要调换）
@@ -102,6 +102,6 @@ python -c "from boss.bundle import load_bundle; b=load_bundle('models/bundle-his
 ## 7. 不做什么
 
 - **不把训练代码或 `data`/`models`/`evaluation` 塞进 `bundle`**：分层只允许 `bundle → features, config`，加载只读元数据（`lint-imports` 守）。
-- **不做模型注册与版本别名**：那是 D 的 `registry`；`bundle` 只保证「一个目录 = 一个可核对的包」，`version` 留给注册表填。
+- **不做模型注册与版本别名**：那属于 `registry`；`bundle` 只保证「一个目录 = 一个可核对的包」，`version` 留给注册表填。
 - **不在包内重抄特征工程**：`metadata.features` 只是清单，推理仍调 `build_features`。
 - **输入校验与解释拼装归 `predict`**：见 [predict.md](predict.md)。

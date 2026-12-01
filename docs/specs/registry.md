@@ -1,6 +1,5 @@
-# 规格卡：模型注册表 `boss registry`（D｜M10 注册/门禁/回退）
+# 规格卡：模型注册表 `boss registry`
 
-> 负责人：D　阶段：P0 定稿（先写卡再写码）
 > 实现：[registry/store.py](../../src/boss/registry/store.py)、[gate.py](../../src/boss/registry/gate.py)、[audit.py](../../src/boss/registry/audit.py)、[cli.py](../../src/boss/cli.py) 的 `registry` 分支、[tests/acceptance/test_registry_gate.py](../../tests/acceptance/test_registry_gate.py)
 > 上位口径：[design.md](../design.md) §3.4、§4；[base.yaml](../../configs/base.yaml) 的 `gate` / `metrics` 段；[ADR 0002](../adr/0002-metric.md)、[ADR 0003](../adr/0003-salary-regression.md)
 
@@ -16,13 +15,13 @@
 
 ## 输入
 
-| 输入 | 归属 | 用途 |
-|---|---|---|
-| 模型包目录（`bundle.save` 产物） | C | `model.joblib` + `metadata.json`（+ `background.parquet`）；`--bundle` 指向它 |
-| `reports/eval.json` | B | 登记时**快照**进门禁读取的同一目录；提供候选行、基线行、slices 与 `primary_metric` |
-| `configs/base.yaml` | B | `paths.models_dir`、`metrics.primary`、`gate.tolerance`、`gate.slice_gap_max` |
-| `configs/features.yaml` | A | 登记时核对 `metadata.features` 与 `model_features` 一致 |
-| 运行参数 | D | `--actor`、`--reason`、`--version`、`--to` |
+| 输入 | 用途 |
+|---|---|
+| 模型包目录（`bundle.save` 产物） | `model.joblib` + `metadata.json`（+ `background.parquet`）；`--bundle` 指向它 |
+| `reports/eval.json` | 登记时**快照**进门禁读取的同一目录；提供候选行、基线行、slices 与 `primary_metric` |
+| `configs/base.yaml` | `paths.models_dir`、`metrics.primary`、`gate.tolerance`、`gate.slice_gap_max` |
+| `configs/features.yaml` | 登记时核对 `metadata.features` 与 `model_features` 一致 |
+| 运行参数 | `--actor`、`--reason`、`--version`、`--to` |
 
 门禁阈值以 `base.yaml` 为准（校准理由见 design.md §3.4 / ADR 0005）；本卡不复制数字，改值须同步 design + ADR。
 
@@ -88,7 +87,7 @@ models/registry/
 | ② 现任 | 不差于 champion，允许 `gate.tolerance` | `cand <= champ + gate.tolerance` | 跳过（`skipped=true`），不算失败 |
 | ③ 切片差距 | 最差切片与整体的相对差距 ≤ `gate.slice_gap_max` | 见下 | 照常执行 |
 
-切片差距：遍历候选快照 `slices.*.groups.*`，每组取 `group[p]`，`gap = (group[p] - overall) / abs(overall)`（越小越好指标；越大越好取反），`overall = cand`。`worst_gap = max(gaps)`；`worst_gap <= gate.slice_gap_max` 通过。B 已按 `min_rows` 过滤小样本组，D 不加第二套过滤；一个可用组都没有时记为通过并写明「无可用切片组」。NaN 指标一律判失败。
+切片差距：遍历候选快照 `slices.*.groups.*`，每组取 `group[p]`，`gap = (group[p] - overall) / abs(overall)`（越小越好指标；越大越好取反），`overall = cand`。`worst_gap = max(gaps)`；`worst_gap <= gate.slice_gap_max` 通过。报告已按 `min_rows` 过滤小样本组，门禁不加第二套过滤；一个可用组都没有时记为通过并写明「无可用切片组」。NaN 指标一律判失败。
 
 门禁结果结构（同时用于审计与测试断言）：
 
@@ -98,7 +97,7 @@ models/registry/
   "checks": [
     {"name": "baseline", "skipped": false, "passed": true,  "detail": "cand 4500.10 <= base 6740.84"},
     {"name": "champion", "skipped": false, "passed": false, "detail": "cand 4500.10 > champ 4400.00 + tolerance 0.00"},
-    {"name": "slice_gap", "skipped": false, "passed": true, "detail": "worst experience_segment/5-10年 gap 0.38 <= 0.50"}
+    {"name": "slice_gap", "skipped": false, "passed": true, "detail": "worst experience_segment/5-10年 gap 0.38 <= 0.55"}
   ]
 }
 ```
@@ -134,8 +133,8 @@ models/registry/
 
 ## 不做
 
-- 不在门禁里重算 MAE/slices（读 B 的快照，避免第二套指标实现）；
-- 不做多模型并发调度、训练、打包（C）、HTTP 服务（[serve.md](serve.md)）；
+- 不在门禁里重算 MAE/slices（读报告的评估快照，避免第二套指标实现）；
+- 不做多模型并发调度、训练、打包、HTTP 服务（[serve.md](serve.md)）；
 - 不做 GUI/审批流，不做远程仓库同步；
 - 不在 `gate.py` 写阈值常数，不写死基线模型名；
 - 不自动 promote（登记只把版本设为 challenger）；
@@ -169,11 +168,9 @@ models/registry/
 | `GateInputError` | 2 | 缺基线行/主指标、指标方向未知、指标为 NaN |
 | `RegistryCorrupt` | 2 | `aliases.json` 非法 JSON 或别名指向不存在的版本 |
 
-## 已知依赖与握手
+## 已知依赖
 
-| 依赖 | 内容 | 谁先谁后 |
-|---|---|---|
-| C：模型包 | `metadata.metrics` 必须含 `test_metrics` 与 `slices`（与 `reports/eval.json` 逐字段一致）；`features` 为有序清单 | C |
-| B：报告 | `reports/eval.json` 顶层 `primary_metric`、`baseline_model`、`models.<name>.test_metrics`、`models.<name>.slices` 保持现有结构；门禁只读 | B（已具备） |
-| B：门禁阈值 | `gate.tolerance` / `gate.slice_gap_max` 已存在；调整须改 design + ADR，D 不改这两个键 | B |
-| 服务 | `/health` 的 `champion` 与 `/predict` 的 `model.version` 都从 `aliases.json` 读 | D 内部（[serve.md](serve.md)） |
+- 模型包：`metadata.metrics` 必须含 `test_metrics` 与 `slices`（与 `reports/eval.json` 逐字段一致）；`features` 为有序清单。
+- 报告：`reports/eval.json` 顶层 `primary_metric`、`baseline_model`、`models.<name>.test_metrics`、`models.<name>.slices` 保持现有结构；门禁只读。
+- 门禁阈值：`gate.tolerance` / `gate.slice_gap_max` 只在 `base.yaml`；调整须同步 design 与 ADR。
+- 服务：`/health` 的 `champion` 与 `/predict` 的 `model.version` 都从 `aliases.json` 读（[serve.md](serve.md)）。

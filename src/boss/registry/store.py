@@ -1,4 +1,4 @@
-"""D：模型注册表的存储层（registry.md「目录与文件格式」「命令规格」）。
+"""模型注册表的存储层（registry.md「目录与文件格式」「命令规格」）。
 
 目录：``<models_dir>/registry/{aliases.json,audit.jsonl,<name>/<version>/}``。
 版本号全库单调递增、不复用；别名只有一份真相；状态变化一律先写审计再改别名。
@@ -406,7 +406,7 @@ def _max_version(root: Path) -> int:
 
 
 def _load_version_bundle(source: Path, contract: FeaturesContract, *, what: str) -> Bundle:
-    """用 C 的加载器核对包完整性与特征清单；失败统一转成退出码 2。"""
+    """用 bundle 加载器核对包完整性与特征清单；失败统一转成退出码 2。"""
 
     try:
         return load_bundle(

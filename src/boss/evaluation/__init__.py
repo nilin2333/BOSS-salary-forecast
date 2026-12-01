@@ -1,4 +1,4 @@
-"""B：评估模块（任务 M5）。"""
+"""评估模块。"""
 
 from __future__ import annotations
 

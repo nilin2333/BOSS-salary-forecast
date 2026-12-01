@@ -1,6 +1,6 @@
-"""C：模型包（任务 M7）。
+"""模型包。
 
-对外的三个东西：``save_bundle``（训练末尾写包）、``load_bundle``（B/D 读包并核对）、
+对外的三个东西：``save_bundle``（训练末尾写包）、``load_bundle``（训练与服务读包并核对）、
 ``BundleError``（任何不符都抛它，信息里指明文件名/字段/列名）。
 
 契约见 ``docs/specs/bundle.md``；本包只依赖 ``features`` 与 ``config``，不 import 训练路径。

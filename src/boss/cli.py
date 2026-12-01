@@ -1,12 +1,4 @@
-"""命令行入口：一条子命令对应项目生命周期里的一个阶段。
-
-骨架由 C 建立；各成员只挂自己那条子命令的实现：
-- A：prepare（本文件已接通）
-- B：train / explain（本文件实现）
-- C：predict
-- D：registry / serve
-未实现的分支统一抛 NotImplementedError，避免「看起来能跑、其实什么都没做」。
-"""
+"""命令行入口：prepare / train / explain / predict / registry / serve 六个子命令的分发。"""
 
 from __future__ import annotations
 
@@ -32,7 +24,7 @@ _HELP: dict[str, str] = {
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """构造参数解析器；各人只补自己那条子命令的参数与实现。"""
+    """构造参数解析器。"""
 
     parser = argparse.ArgumentParser(
         prog="boss",
@@ -43,7 +35,7 @@ def build_parser() -> argparse.ArgumentParser:
     for name in COMMANDS:
         parsers[name] = subparsers.add_parser(name, help=_HELP[name], description=_HELP[name])
 
-    # ---- A：prepare ----
+    # ---- prepare ----
     parsers["prepare"].add_argument(
         "--config",
         default="configs/base.yaml",
@@ -53,12 +45,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--features", default="configs/features.yaml", help="特征清单路径"
     )
 
-    # ---- B：train ----
+    # ---- train ----
     parsers["train"].add_argument(
         "--config", default=None, help="base.yaml 路径（默认 configs/base.yaml）"
     )
 
-    # ---- B：explain ----
+    # ---- explain ----
     parsers["explain"].add_argument(
         "--index",
         type=int,
@@ -71,7 +63,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="模型包目录（models/bundle-<production>）；不给则用训练集现训生产模型",
     )
 
-    # ---- C：predict ----
+    # ---- predict ----
     parsers["predict"].add_argument(
         "--input",
         required=True,
@@ -84,7 +76,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--explain", action="store_true", help="同时输出逐特征贡献（SHAP，逐行较慢）"
     )
 
-    # ---- D：registry ----
+    # ---- registry ----
     registry_parsers = parsers["registry"].add_subparsers(
         dest="registry_command", metavar="ACTION", required=True
     )
@@ -104,7 +96,7 @@ def build_parser() -> argparse.ArgumentParser:
     rollback_parser.add_argument("--actor", default="cli", help="审计里的操作者标识")
     rollback_parser.add_argument("--reason", default="", help="审计里的原因说明")
 
-    # ---- D：serve ----
+    # ---- serve ----
     parsers["serve"].add_argument("--host", default="127.0.0.1", help="监听地址")
     parsers["serve"].add_argument("--port", type=int, default=8000, help="监听端口")
     parsers["serve"].add_argument(
@@ -114,10 +106,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _load_or_train_production(cfg: AppConfig, bundle_path: str | None) -> Any:
-    """优先加载模型包；否则现训生产模型（``production=null`` 时按验证集主指标现场选）。
+    """加载模型包；没有包时现训生产模型（``production=null`` 时按验证集主指标现场选）。
 
-    这样 `boss explain --index 0` 在没有模型包时也能跑通，且选模规则与 `boss train`
-    完全一致（只看验证集，不碰测试集）。
+    选模规则与 `boss train` 一致：只看验证集，不碰测试集。
     """
 
     if bundle_path:
@@ -154,7 +145,7 @@ def _load_or_train_production(cfg: AppConfig, bundle_path: str | None) -> Any:
 
 
 def _run_explain(args: argparse.Namespace) -> int:
-    """B：全局 beeswarm +（可选）单条归因。"""
+    """全局 SHAP 解释与（可选）单条归因。"""
 
     import pandas as pd
 
@@ -235,10 +226,10 @@ def _run_explain(args: argparse.Namespace) -> int:
 
 
 def _default_bundle_dir(cfg: AppConfig) -> str:
-    """定位默认模型包目录：``models/bundle-<production>``。
+    """定位默认模型包目录 ``models/bundle-<production>``。
 
-    ``models.production`` 写死时直接用；为 null（验证集自动选模）时读
-    ``reports/eval.json`` 里记录的 ``production_model``，与 ``boss train`` 的选择结论同口径。
+    ``models.production`` 写死时直接用；为 null 时读 ``reports/eval.json`` 记录的
+    ``production_model``，与 ``boss train`` 同口径。
     """
 
     from boss.bundle import BundleError
@@ -266,7 +257,7 @@ def _default_bundle_dir(cfg: AppConfig) -> str:
 
 
 def _run_predict(args: argparse.Namespace) -> int:
-    """C：加载模型包 → 逐条校验 → 预测（可选解释），结果以 JSON 打到 stdout。"""
+    """加载模型包 → 校验 → 预测（可选解释），结果以 JSON 输出到 stdout。"""
 
     import pandas as pd
 
@@ -282,8 +273,7 @@ def _run_predict(args: argparse.Namespace) -> int:
         print(f"[predict] 模型包不可用：{exc}", file=sys.stderr)
         return 2
 
-    # 全列按字符串读入、不把空串当 NaN：缺值与类型问题交给 predict 逐字段报错，
-    # 而不是被 pandas 悄悄转成 NaN 再用 0 补上。
+    # 全列按字符串读入、空串不转 NaN：缺值与类型问题交给 predict 逐字段报错。
     frame = pd.read_csv(args.input, dtype=str, keep_default_na=False)
     records: list[dict[str, Any]] = [
         {str(k): v for k, v in row.items()} for row in frame.to_dict(orient="records")
@@ -300,7 +290,7 @@ def _run_predict(args: argparse.Namespace) -> int:
 
 
 def _run_registry(args: argparse.Namespace) -> int:
-    """D：注册表 add / promote / rollback；退出码由错误类型携带。"""
+    """注册表 add / promote / rollback；退出码由错误类型携带。"""
 
     from boss.config import ConfigError, load_config
     from boss.features.contract import load_features_contract
@@ -363,7 +353,7 @@ def _run_registry(args: argparse.Namespace) -> int:
 
 
 def _run_serve(args: argparse.Namespace) -> int:
-    """D：装载 champion 模型包并启动 FastAPI（启动核对失败即退出码 2）。"""
+    """装载 champion 模型包并启动 FastAPI（启动核对失败即退出码 2）。"""
 
     from boss.config import ConfigError, load_config
     from boss.service.deps import load_startup_bundle
@@ -398,7 +388,7 @@ def _run_serve(args: argparse.Namespace) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """解析参数并分发；未实现的分支统一抛 NotImplementedError。"""
+    """解析参数并分发。"""
 
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -432,7 +422,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "serve":
         return _run_serve(args)
 
-    msg = f"子命令 {args.command!r} 尚未实现；当前已接通 prepare / train / explain / predict"
+    msg = f"子命令 {args.command!r} 尚未实现"
     raise NotImplementedError(msg)
 
 

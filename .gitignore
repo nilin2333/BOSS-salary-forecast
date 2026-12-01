@@ -34,3 +34,9 @@ htmlcov/
 
 # 报告图片由 `boss explain` 生成，不进 Git（reports/ 只提交纯文本）
 /reports/shap/*.png
+
+# 项目方案案
+任务.md
+分工.md
+本地测试.md
+结构.md

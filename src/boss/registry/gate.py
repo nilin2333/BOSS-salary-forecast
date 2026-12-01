@@ -1,4 +1,4 @@
-"""D：三条晋升门禁（registry.md「三条门禁」）。
+"""三条晋升门禁（registry.md「三条门禁」）。
 
 只读 ``reports/eval.json`` 的快照，不重算任何指标；阈值全部由调用方从
 ``base.yaml`` 传入，本模块没有数字常数（除指标方向表本身）。
@@ -188,7 +188,7 @@ def _champion_check(
 
 
 def _candidate_slices(snapshot: Mapping[str, Any], model_name: str) -> Mapping[str, Any] | None:
-    """候选切片：B 的报告放在 ``models.<name>.slices``；兼容顶层 ``slices`` 的旧格式。"""
+    """候选切片：报告放在 ``models.<name>.slices``；兼容顶层 ``slices`` 的旧格式。"""
 
     models = snapshot.get("models")
     if isinstance(models, Mapping):

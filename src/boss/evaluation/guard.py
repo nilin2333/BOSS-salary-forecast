@@ -1,4 +1,4 @@
-"""B：测试集一次性取用封条（任务 M5 / B6：测试集只评估一次）。
+"""测试集一次性取用封条。
 
 ``run_train`` 在训练前用 ``seal_test_set`` 把测试集封起来，
 ``train_and_evaluate`` 通过 ``take_test_set_once`` 取用一次并复用到所有 active 模型；
@@ -14,7 +14,7 @@ import pandas as pd
 
 
 class GuardedTestSetError(RuntimeError):
-    """测试集被重复取用；B6 要求测试集只参与最终评估一次。"""
+    """测试集被重复取用；测试集只参与最终评估一次。"""
 
 
 @dataclass
@@ -51,8 +51,7 @@ class SealedTestSet:
 
         if self._taken:
             raise GuardedTestSetError(
-                "测试集已被取用一次；B6 要求测试集只评估一次，"
-                "重复取用会让模型选择或调参污染最终评估"
+                "测试集已被取用一次；测试集只评估一次，重复取用会让模型选择或调参污染最终评估"
             )
         self._taken = True
         return self.features, self.target

@@ -1,4 +1,4 @@
-"""A：数据契约与防泄漏断言的正例/反例测试（合成数据）。"""
+"""数据契约与防泄漏断言的正例/反例测试（合成数据）。"""
 
 import pandas as pd
 import pytest
@@ -126,7 +126,7 @@ def test_columns_present_reports_missing_names() -> None:
 
 
 # ---------------------------------------------------------------------------
-# A9：features.yaml 的 pydantic schema 与 DataFrame 契约
+# features.yaml 的 pydantic schema 与 DataFrame 契约
 # ---------------------------------------------------------------------------
 
 

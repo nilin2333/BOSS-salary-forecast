@@ -1,4 +1,4 @@
-"""B：模型解释（任务 M6）。"""
+"""模型解释。"""
 
 from __future__ import annotations
 

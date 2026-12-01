@@ -25,7 +25,7 @@ def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_registry_add_dispatches(monkeypatch: pytest.MonkeyPatch) -> None:
-    """D 的 registry 已接通：add 分发到 store，参数透传，不真写注册表。"""
+    """registry add 分发到 store，参数透传，不真写注册表。"""
 
     captured: dict[str, Any] = {}
 
@@ -60,7 +60,7 @@ def test_registry_add_dispatches(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_serve_without_bundle_returns_two(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """D 的 serve 已接通：没有 champion/production 包时返回 2，而不是 NotImplementedError。
+    """没有 champion/production 包时 serve 返回 2，而不是 NotImplementedError。
 
     用临时的空 models_dir 隔离本机 registry/bundle，避免测试依赖本地验收产物。
     """
@@ -93,9 +93,9 @@ def test_prepare_dispatches_with_config_and_features(
 
 
 def test_train_dispatches_to_run_train(monkeypatch: pytest.MonkeyPatch) -> None:
-    """train 已由 B 实现：分发到 ``run_train``，且测试里不真跑训练。
+    """train 分发到 ``run_train``，且测试里不真跑训练。
 
-    M8：单元测试不得依赖本机 ``data/``。这里只验证「参数透传 + 返回值」，
+    单元测试不得依赖本机 ``data/``。这里只验证「参数透传 + 返回值」，
     真实训练由 ``boss train`` 手工验收，端到端由 ``tests/e2e`` 用合成数据覆盖。
     """
 
@@ -117,14 +117,14 @@ def test_train_dispatches_to_run_train(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_explain_dispatches_without_touching_data(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """explain 已由 B 实现：分发到 ``_run_explain``；函数层由 test_explain_additivity 覆盖。"""
+    """explain 分发到 ``_run_explain``；函数层由 test_explain_additivity 覆盖。"""
 
     monkeypatch.setattr(cli, "_run_explain", lambda args: 7)
     assert cli.main(["explain", "--index", "0"]) == 7
 
 
 def test_predict_subcommand_is_implemented(monkeypatch: pytest.MonkeyPatch) -> None:
-    """C 的 predict 已接通：分发到真实逻辑，而不是抛 NotImplementedError。"""
+    """predict 分发到真实逻辑，而不是抛 NotImplementedError。"""
 
     monkeypatch.setattr(cli, "_run_predict", lambda args: 3)
     assert cli.main(["predict", "--input", "samples.csv"]) == 3

@@ -1,19 +1,19 @@
 # 与编程智能体协作记录（docs/ai-log.md）
 
-> 按人分节，只追加自己那节；D 汇总时从这里抽取 ≥5 段提示词与 ≥3 个「AI 写错了、我发现了」。
-> 只记录真实发生过的对话与核对，不补写「想象中的提示词」。
+> 按主题分节，只记录真实发生过的对话与核对，不补写「想象中的提示词」。
+> 每段提示词按「目标 / 只做 / 不做 / 完成标准」四要素记录，并附交回后的核对结果。
 
-## A｜数据与口径
+## 数据与口径
 
 ### 提示词 1（定角色与范围）
 
 > 实际提示词：`读取分工.md，我扮演的是角色A`
 
-- **目标**：确认 A 的交付边界（M1 + M4 + 数据契约），不在别人的文件上动手。
-- **只做**：读 `任务.md`、`分工.md`，复述 A 的交付物、验收命令与依赖。
-- **不做**：不改 `configs/base.yaml`（B）、不改 `pyproject.toml` / `cli.py`（C）、不写训练与服务代码。
-- **完成标准**：每项交付对应一个文件 + 一条验收命令；跨人依赖（B 的配置键、C 的入口）列清楚。
-- **交回后核对**：有没有把不属于 A 的文件算进来；验收命令是否真能跑。
+- **目标**：确认数据模块的交付边界，不跨模块改文件。
+- **只做**：读任务要求，复述交付物、验收命令与依赖。
+- **不做**：不改 `configs/base.yaml`、`pyproject.toml` / `cli.py`，不写训练与服务代码。
+- **完成标准**：每项交付对应一个文件 + 一条验收命令；跨模块依赖列清楚。
+- **交回后核对**：有没有把不属于本模块的文件算进来；验收命令是否真能跑。
 
 ### 提示词 2（口径落文档）
 
@@ -21,7 +21,7 @@
 
 - **目标**：把四口径（样本/标签/时点与切分/决策）、主指标与基线写进 `docs/design.md` 和 ADR。
 - **只做**：写文档 + 把每个数字映射到配置键；有争议的取舍写进 ADR 的「代价」。
-- **不做**：不写清洗代码、不填 `features.yaml`（列名还没探明）、不替 B 定超参与门禁。
+- **不做**：不写清洗代码、不填 `features.yaml`（列名还没探明）、不替模型模块定超参与门禁。
 - **完成标准**：随机指一个口径，文档、配置键、代码三处能对上；≥3 条「不做什么」。
 - **交回后核对**：数字有没有第二处手抄；ADR 是否只写「决定」没写「代价」。
 
@@ -30,19 +30,19 @@
 > 实际提示词：`再读取任务.md，明确作为A成员的任务，并完成数据集清洗`
 
 - **目标**：按 `docs/design.md` 的口径实现 R1–R9 清洗、三条防泄漏断言、分层切分与 manifest。
-- **只做**：`src/boss/data/*`、`src/boss/features/*`、A 自己的测试；口径数字从配置读。
+- **只做**：`src/boss/data/*`、`src/boss/features/*`、本模块测试；口径数字从配置读。
 - **不做**：不训练、不写报告、不改 `base.yaml`；缺键/缺列一律报错，不静默补默认值。
 - **完成标准**：真实数据一条命令产出三份 parquet + manifest + 清洗日志；单测全绿；连跑两次 manifest 逐字节一致。
 - **交回后核对**：清洗日志行数是否与数据实况一致；断言是否真的会红（跑反例）；输出里还有没有薪资列。
 
-### 提示词 4（按验收标准补全 A 的交付）
+### 提示词 4（按验收标准补全数据模块）
 
 > 实际提示词：`按照如上的任务要求，请帮我完成`
 
-- **目标**：让 A1–A9 真正达到验收状态，而不是「代码写了一半、命令跑不通」。
-- **只做**：修 `configs/features.yaml`、`src/boss/data/*`、`src/boss/features/*`、A 的测试与文档；补齐 `prepare` 需要的最小 `base.yaml` 与 CLI 挂载。
+- **目标**：让数据模块真正达到验收状态，而不是「代码写了一半、命令跑不通」。
+- **只做**：修 `configs/features.yaml`、`src/boss/data/*`、`src/boss/features/*`、本模块测试与文档；补齐 `prepare` 需要的最小 `base.yaml` 与 CLI 挂载。
 - **不做**：不实现 train/explain/predict/registry/serve；不改口径数字；不为通过测试放宽断言。
-- **完成标准**：`boss prepare` 连跑两次 manifest 逐字节一致；A 的测试全绿；每个防泄漏断言都有反例。
+- **完成标准**：`boss prepare` 连跑两次 manifest 逐字节一致；数据模块测试全绿；每个防泄漏断言都有反例。
 - **交回后核对**：`features.yaml` 的模型列是否与 `build_features` 输出一致；标签断言能否拒绝 1.9；失败时是否在写盘前停止。
 
 ### AI 写错了、我发现了
@@ -87,37 +87,37 @@
    - 怎么发现：核对「配置是唯一数字真相」时 `grep` 到 `64` 与 `valid_max` 的隐式默认值；对照 `design.md` 发现行数仍是旧的 9,146 / 6,402，与实际 9,145 / 6,401 不符。
    - 防止再犯：重试次数提为 `split.max_attempts`，超区间样本删在 R4 并写进 design 的清洗表；行数、切分数按实际重跑结果更新。
 
-## B｜模型、评估与解释（M3 + M5 + M6 + X1）
+## 模型、评估与解释
 
-### 提示词 1（核对分工与现状）
+### 提示词 1（核对现状）
 
 > 实际提示词：`根据README任务分工结构md查看该项目是否完成'B'部分`
 
-- **目标**：确认 B 的 13 项交付（B1–B13）各自落在哪个文件、哪条验收命令，找出缺口。
-- **只做**：读 `分工.md` 的 B 节、`README.md`，逐项打开源码；跑单测、实际跑 `boss train` / `boss explain` 取证。
-- **不做**：不先改代码，先给「达标 / 未达标」结论；不改 A 的 `features/*` 与 C 的 `cli.py`。
+- **目标**：确认模型、评估与解释的交付项各自落在哪个文件、哪条验收命令，找出缺口。
+- **只做**：读 README 与源码，逐项打开实现；跑单测、实际跑 `boss train` / `boss explain` 取证。
+- **不做**：不先改代码，先给「达标 / 未达标」结论；不改 `features/*` 与 `cli.py`。
 - **完成标准**：每项要么给出文件+行号+实测输出，要么明确写出缺什么；缺口定位到具体函数。
 - **交回后核对**：AI 说的「已实现」是否真的被调用（不只是定义了函数）。
 
-### 提示词 2（补 B8 与插件一致性）
+### 提示词 2（补 SHAP 对照与插件一致性）
 
 > 实际提示词：`需要`
 
 - **目标**：把 `permutation_importance_df` 接进训练流程，SHAP 与置换重要性的对照表和差异原因写进 `eval.md`；修掉 `compare.md` 里硬编码的模型类型表。
 - **只做**：改 `evaluation/train.py`（新增 `compare_global_importance` + 报告字段）、`evaluation/report.py`（渲染对照段、`_model_kind`）、`models/registry.py`（`kind` 登记）、三个模型工厂的装饰器、新增 1 个测试文件。
-- **不做**：不动 A 的 `explain/local.py` 加和逻辑；不碰 `global_.py` 里已有的 SHAP 函数；不改配置口径。
+- **不做**：不动 `explain/local.py` 加和逻辑；不碰 `global_.py` 里已有的 SHAP 函数；不改配置口径。
 - **完成标准**：`eval.md` 有对照表 + 差异原因；新增测试全绿；`boss train` 连跑两次三份报告逐字节一致。
 - **交回后核对**：对照用的背景数据是否只取训练集；新增随机采样有没有引入不可复现性。
 
 ### AI 写错了、我发现了
 
-1. **`permutation_importance_df` 写了但没人调用（B8 假达标）**
+1. **`permutation_importance_df` 写了但没人调用（假达标）**
    - 错在哪：`explain/global_.py` 定义了置换重要性函数，`eval.md` 却只有一句「见 SHAP 段」的占位，既无对照表也无差异原因。
    - 怎么发现：grep `permutation|对照|重要性`，发现该函数在 `evaluation/` 下零引用；读 `render_eval_md` 尾部确认是占位文本。
    - 防止再犯：新增 `compare_global_importance` 并把结果塞进 `eval.json` 的 `explain_compare`，报告从数据渲染；新增测试断言对照表行数 = 特征数、排名连续、跑两次结果相同。
 
 2. **`compare.md` 的模型类型表是硬编码**
-   - 错在哪：`kind_map = {"dummy": "基线", "logistic": "线性", "histgb": "树模型"}`，与 B13「加模型只加一个文件」冲突——新模型会退化成显示模型名。
+   - 错在哪：`kind_map = {"dummy": "基线", "logistic": "线性", "histgb": "树模型"}`，与「加模型只加一个文件」冲突——新模型会退化成显示模型名。
    - 怎么发现：按插件原则反查所有消费模型名的地方，发现报告里有一张手抄映射表。
    - 防止再犯：`@register(name, *, kind=None)` 让插件自带类型标签，`_model_kind` 优先读 `kind`、缺失回退、未知原样显示；测试覆盖三种情况。
 
@@ -126,30 +126,30 @@
    - 怎么发现：写代码时意识到列顺序不能假设。
    - 防止再犯：显式按列名取值构字典（`perm_rank.get(feature)`），并对缺失特征给兜底排名。
 
-### 提示词 3（按三项模块逐条复核 B）
+### 提示词 3（按模块逐条复核模型与评估）
 
 > 实际提示词：`模型、评估与解释 | M3 + M5 + M6 | 多模型对比 + 插件注册表对照任务分工结构README.md中的内容查看是否完成`
 
-- **目标**：按 M3 模型 / M5 评估 / M6 解释 / X1 插件注册表四块，逐条对照 `分工.md` 的验收口径与丢分点自查。
+- **目标**：按模型 / 评估 / 解释 / 插件注册表四块，逐条对照验收口径与丢分点自查。
 - **只做**：读原文要求 → 打开源码 → 用真实场景做破坏性验证（新建插件文件、把 seed 拼成 sead、只看运行结果）。
 - **不做**：不因「函数存在」就判完成；命令行跑不通的项一律记为未完成。
 - **完成标准**：每条要求都有运行证据；插件注册表要实测「只加一个文件」是否生效。
 - **交回后核对**：注册表这类「看起来实现了」的交付，必须真的新建文件跑一遍，而不是读 import 列表就下结论。
 
-4. **插件注册表其实是「手工登记」,不是「插件发现」（B13 假达标）**
+4. **插件注册表其实是「手工登记」,不是「插件发现」（假达标）**
    - 错在哪：`models/__init__.py` 写死了 `from . import dummy, linear, tree`。新建 `src/boss/models/extra_probe.py` 后，`available_models()` 仍只有三个，`build_model("probe_rf")` 抛 `KeyError`——实际还得改 `__init__.py`。
    - 怎么发现：真的新建一个随机森林插件文件去调用，注册列表没变、随后抛错；之前只看了 `@register` 存在就判「已实现」。
    - 防止再犯：`__init__.py` 改为用 `pkgutil.iter_modules` 扫描同目录非下划线 `.py` 自动导入（`_LOADED` 防重）；新增 `test_new_file_is_auto_registered`，在临时目录造插件并断言自动登记；修后 `available_models()` 变为 `['dummy','histgb','logistic','probe_rf']`。
 
-## C｜工程、模型包与质量（M2 + M7 + M8 + M11）
+## 工程、模型包与质量
 
 ### 提示词 1（先查清现状，再动手）
 
 > 实际提示词：`读取分工和任务两个文档，严格按照文档要求。检查分工中day1的c是否完成`
 
-- **目标**：确认 Day1 的 C 是否完成，标准以 `分工.md` 的验收口径为准，不以「文件存在」为准。
-- **只做**：读 `任务.md` / `分工.md`，按验收命令逐条跑。
-- **不做**：不顺手改代码、不替别人补模块、不在结论里含糊。
+- **目标**：确认工程模块是否完成，标准以验收口径为准，不以「文件存在」为准。
+- **只做**：读任务要求，按验收命令逐条跑。
+- **不做**：不顺手改代码、不顺手补其他模块、不在结论里含糊。
 - **完成标准**：每条都给「文件 / 命令 / 输出」三级证据；缺什么明说，不写「基本完成」。
 - **交回后核对**：AI 先报「沙箱拒绝执行」，没有据此下结论，而是修完权限再跑；随后 `scripts/ci.py` 实际在第二步（ruff format）变红，和 README 里「应该全绿」相反——只读文档会误判。
 
@@ -157,16 +157,16 @@
 
 > 实际提示词：`需要`（承接「帮我看下第二天 day2 C：bundle 最小版（save/load + metadata）→ 当天交给 D 是否完成」）
 
-- **目标**：Day2 的 `bundle.save/load + metadata`，产物是「模型 + `metadata.json`」两件套，D 能直接加载。
-- **只做**：`src/boss/bundle/` 三个模块 + `docs/specs/bundle.md` 规格卡 + `tests/unit/test_bundle_roundtrip.py`；保证 B 的 `train` 调用点一行不改。
-- **不做**：不写 `predict`、不碰 `registry`/`service`（D 的）、不自创 tag 体系。
+- **目标**：`bundle.save/load + metadata`，产物是「模型 + `metadata.json`」两件套，服务能直接加载。
+- **只做**：`src/boss/bundle/` 三个模块 + `docs/specs/bundle.md` 规格卡 + `tests/unit/test_bundle_roundtrip.py`；保证 `train` 调用点一行不改。
+- **不做**：不写 `predict`、不碰 `registry`/`service`、不自创 tag 体系。
 - **完成标准**：`test_bundle_roundtrip` 全绿、`ci.py` 全绿，且「改坏一处就变红」——缺文件、改列、改依赖、改模型字节各有测试。
-- **交回后核对**：`metadata.json` 字段是否对齐 `serve.md` 的必需字段；`load_bundle` 是否「先口径后指纹」；有没有偷改 B 的文件。
+- **交回后核对**：`metadata.json` 字段是否对齐 `serve.md` 的必需字段；`load_bundle` 是否「先口径后指纹」；有没有偷改其他模块的文件。
 
 ### AI 写错了、我发现了
 
 1. **校验顺序排反：改一列 features 看不到「缺失列」**
-   - 错在哪：初版把「内容指纹核对」放在「特征清单核对」之前。D 的验收动作是手删一列，于是只得到「指纹不符」，差异表永远不出现。
+   - 错在哪：初版把「内容指纹核对」放在「特征清单核对」之前。服务的验收动作是手删一列，于是只得到「指纹不符」，差异表永远不出现。
    - 怎么发现：`test_feature_list_mismatch_lists_missing_columns` 变红，报错文本是 pydantic 字段错误而不是列名。
    - 防止再犯：核对顺序写进 `specs/bundle.md` 第 5 节（文件 → 解析 → 特征清单 → 依赖 → 指纹 → 反序列化），测试同时断言异常信息含缺失列名。
 
@@ -180,22 +180,22 @@
    - 怎么发现：设计指纹时追问「两次 `boss train` 的包能不能逐字节比对」，时间戳是唯一变量。
    - 防止再犯：包里不放时间戳，`bundle_id` 只覆盖「模型字节 + 背景 + 元数据」；先写模型、最后写元数据，用后者当「包已完整」标记。
 
-### 提示词 3（C4：predict 的输入校验与解释）
+### 提示词 3（predict 的输入校验与解释）
 
 > 实际提示词：`好的`（承接「我可以接着把 C4 的 predict + test_predict_validation.py 做掉」）
 
-- **目标**：M7 推理入口可用——一条原始岗位数据出「预测 + 决策 + 逐特征贡献」，用错了会被拦住。
+- **目标**：推理入口可用——一条原始岗位数据出「预测 + 决策 + 逐特征贡献」，用错了会被拦住。
 - **只做**：`src/boss/predict.py`、`src/boss/features/contract.py`（推理侧只读特征契约）、`boss predict` 子命令、`tests/unit/test_predict_validation.py`；背景数据随 `save_bundle(..., background=...)` 交付。
-- **不做**：不写 registry/serve（D 的）、不引入 `service.max_batch_size`、不改 A 的 `data/schema.py`。
+- **不做**：不写 registry/serve、不引入 `service.max_batch_size`、不改 `data/schema.py`。
 - **完成标准**：15 passed；缺列/类型错/越界/禁用列/空批量各自抛 `PredictError` 且带 `field`；加和不变量成立；`ci.py` 全绿。
 - **交回后核对**：有没有为读 `features.yaml` 去 import `data`（红线）；`explain=True` 的背景数据从哪来；import-linter 三条契约是否仍 KEPT。
 
-### AI 写错了、我发现了（C4）
+### AI 写错了、我发现了
 
 4. **推理侧为了读 `features.yaml` 差点 import `data`**
-   - 错在哪：初版直接调 A 的 `data/schema.load_features_config`，会让 `predict` 依赖训练期代码，撞上分层红线。
+   - 错在哪：初版直接调 `data/schema.load_features_config`，会让 `predict` 依赖训练期代码，撞上分层红线。
    - 怎么发现：写 import 时对照 `pyproject.toml` 的 forbidden 契约，`boss.predict` 在 `source_modules`、`boss.data` 在 `forbidden_modules`；跑 `lint-imports` 立刻变红。
-   - 防止再犯：新增 `features/contract.py` 做只读契约（`input_fields` / `banned_features` / `model_features`）；加 `test_input_contract_matches_training_schema` 把契约加载器与 A 的加载器、B 的 `FEATURE_ORDER` 三方对齐。
+   - 防止再犯：新增 `features/contract.py` 做只读契约（`input_fields` / `banned_features` / `model_features`）；加 `test_input_contract_matches_training_schema` 把契约加载器与训练侧加载器、`FEATURE_ORDER` 三方对齐。
 
 5. **`explain=True` 却没有背景数据**
    - 错在哪：初版默认 `explain=True`，但包里没有背景数据；`explain_one` 要求 background 不能为空。
@@ -207,17 +207,17 @@
    - 怎么发现：`lint-imports` 输出链路 `boss.predict → boss.explain → … → boss.models`。
    - 防止再犯：确认「解释读 `FEATURE_ORDER` / `original_feature_slices` 是只读常量与预处理器结构」，把契约改成只禁直接 import（`allow_indirect_imports = true`），并在 `pyproject.toml` 写明理由，而不是悄悄放宽。
 
-### 提示词 4（Day4：e2e 冒烟 + 门槛进配置 + 守门测试）
+### 提示词 4（e2e 冒烟 + 门槛进配置 + 守门测试）
 
 > 实际提示词：`继续做`（承接「Day4 的 C：e2e 冒烟 + 门槛进配置」）
 
 - **目标**：把「合格不合格由一条命令说了算」做实——门槛只写一处、改坏了真会红、端到端能跑通。
 - **只做**：`tests/e2e/test_pipeline.py`；`base.yaml` 的 `quality` 段 + `src/boss/config.py` 校验；`scripts/ci.py` 从配置读门槛；`tests/architecture/test_guards.py`（守门）；两次破坏实验。
-- **不做**：不动 A 的清洗逻辑、不碰 D 的 registry/service；变异测试留到下一步。
+- **不做**：不动清洗逻辑、不碰 registry/service；变异测试留到下一步。
 - **完成标准**：`ci.py` 最后一行带出门槛值；调低 `coverage_min` → 守门红；加无用 import → 第 1 道门红；实验后还原干净。
 - **交回后核对**：门槛有没有在 `pyproject.toml` 再抄一份（`fail_under` 必须删）；ci 是否真的把 `--cov-fail-under` 传给 pytest；破坏实验有无残余 diff。
 
-### AI 写错了、我发现了（Day4）
+### AI 写错了、我发现了
 
 7. **`importlib` 动态加载 `ci.py` 时 dataclass 直接崩**
    - 错在哪：守门测试用 `spec_from_file_location` 加载 `ci.py`，没把模块塞进 `sys.modules`；`from __future__ import annotations` 让 dataclass 注解变成字符串，找不到模块就报错。
@@ -234,7 +234,7 @@
    - 怎么发现：第一次跑守门测试就红，offenders 里只有 `tests/architecture/test_guards.py`。
    - 防止再犯：关键词用字符串拼接生成，扫描范围收敛到 `src/tests/scripts`。
 
-### 提示词 5（C10 变异测试）
+### 提示词 5（变异测试）
 
 > 实际提示词：`继续做`（承接「Day5 的 C：变异测试」）
 
@@ -244,7 +244,7 @@
 - **完成标准**：`mutate.py` 退出码 0；存活变异体每个都有「补测试」或「写明等价」；跑完 `git status` 干净。
 - **交回后核对**：跑了两次才达标——第一次 4 个存活；第二次仍留 1 个，才发现是等价变异。
 
-### AI 写错了、我发现了（C10）
+### AI 写错了、我发现了
 
 10. **补的测试没杀死变异体，因为用例选错了**
     - 错在哪：为杀「不剥离 ·13薪」加了 `8-10K·16薪 → 10000`。解析器只取前两个数字，`16薪` 的 16 不在取值范围内，剥离与否结果相同，测试照常通过。

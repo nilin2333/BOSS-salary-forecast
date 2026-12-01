@@ -1,8 +1,8 @@
-"""B：树模型（HistGradientBoostingRegressor，任务 M5 / X1）。
+"""树模型（HistGradientBoostingRegressor）。
 
 选 sklearn 自带 HistGradientBoosting 的理由：
 - 无需额外依赖（pyproject 已有 scikit-learn）；
-- shap 的 TreeExplainer 原生支持，贡献精确、无采样，加和严格成立（M6）；
+- shap 的 TreeExplainer 原生支持，贡献精确、无采样，加和严格成立；
 - 处理 OneHot 后的稀疏/稠密输入稳定。
 """
 

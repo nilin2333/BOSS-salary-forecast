@@ -1,8 +1,8 @@
-"""C：模型包元数据契约（bundle schema 1.0，任务 M7）。
+"""模型包元数据契约（bundle schema 1.0）。
 
 一个模型包是一个目录，两个文件缺一不可：
 - ``model.joblib``：已拟合的 sklearn Pipeline（预处理器 + 模型），训练与推理共用；
-- ``metadata.json``：训练时的口径快照，D 的服务只读它，不解析训练产物。
+- ``metadata.json``：训练时的口径快照，服务只读它，不解析训练产物。
 
 设计约束：
 - ``extra="forbid"``：字段名拼错、缺字段当场报错，不静默丢字段；
@@ -47,7 +47,7 @@ class BundleError(RuntimeError):
     """模型包缺失、被改坏，或与当前特征清单/依赖不符。
 
     信息里必须写清是哪一处不符：文件名、字段名、列名、包内版本与当前版本，
-    让 D 的服务启动失败时能直接打印差异表，而不是一句「加载失败」。
+    让服务启动失败时能直接打印差异表，而不是一句「加载失败」。
     """
 
 
@@ -167,7 +167,7 @@ def build_metadata(
 
     B 只需要给 8 个键（model_name / features / decision / contribution_unit /
     primary_metric / metrics / config_fingerprint / data_fingerprint），
-    其余由这里补齐，B 的调用点不随包格式变化而改。
+    其余由这里补齐，训练侧的调用点不随包格式变化而改。
     """
 
     if isinstance(raw, BundleMetadata):

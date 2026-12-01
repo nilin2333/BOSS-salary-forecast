@@ -1,4 +1,4 @@
-"""C（M7 / C4）：推理入口 predict 的输入校验与解释拼装。
+"""推理入口 predict 的输入校验与解释拼装。
 
 用合成小数据造一个真实模型包（含背景数据），不读 ``data/``。覆盖三类：
 1. 正常路径：预测值、决策、解释结构，且 ``expected_value + Σ贡献 == prediction``；
@@ -246,7 +246,7 @@ def test_bundle_without_background_refuses_to_explain(bare_bundle: Bundle) -> No
 
 
 def test_input_contract_matches_training_schema() -> None:
-    """推理侧的只读契约与 A 的 data/schema 加载器、B 的 FEATURE_ORDER 必须一致。"""
+    """推理侧的只读契约与 data/schema 加载器、FEATURE_ORDER 必须一致。"""
 
     contract = load_features_contract()
     raw = yaml.safe_load(resolve_path(str(DEFAULT_FEATURES_CONFIG)).read_text(encoding="utf-8"))

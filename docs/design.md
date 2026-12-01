@@ -1,9 +1,8 @@
 # 设计文档：BOSS 直聘月薪预测
 
-> 负责人：A　任务口径：M1　分工：`分工.md` 第 3 节 A 卡
 > **数字规则**：本文每个口径数字在 `configs/base.yaml` 或 `configs/features.yaml` 里都有同名键；代码只从配置读。本文只解释「为什么」。
 > **数据依据**：`data/raw/boss直聘数据.xlsx`（SHA256 `26387D28…387230D`，2,197,875 字节），2026-11-27 全量探查，原始 15,897 行。
-> **变更记录**：2026-11-30 目标由「是否高薪（二分类）」改为「岗位薪资区间最高月薪」回归，不再输出概率或档位。理由见 `docs/adr/0003-salary-regression.md`、`docs/adr/0004-target-salary-max.md`。
+> **目标口径**：岗位薪资区间最高月薪回归，不输出概率或档位；理由见 `docs/adr/0003-salary-regression.md`、`docs/adr/0004-target-salary-max.md`。
 
 ---
 
@@ -22,7 +21,7 @@
 ## 2. 做什么
 
 - **输入**：发布页可见字段（职位、地区、公司类型/规模、经验、学历、技能），最终见 `configs/features.yaml` 的 `model_features`。
-- **输出**：`monthly_salary_max_pred ∈ [1000, 200000]`（元/月），以及单条解释（基准值 + 各特征贡献，单位同元/月）。
+- **输出**：`monthly_salary_max_pred`（元/月，浮点；展示层自行格式化，不裁剪），以及单条解释（基准值 + 各特征贡献，单位同元/月）。
 - **不含**：高薪概率、二分类标签、薪资档位、薪资趋势、候选人匹配。
 
 成功标准：主指标优于朴素基线且一条命令可复现；文档/配置/代码口径一致；推理与解释共用同一个模型；输入不合规会被拦住。
@@ -73,7 +72,7 @@
   - 这不是「有时间维度却随机切分」：时间维度不存在，取舍与代价见 ADR 0001。**代价必须承认**：随机切分让指标偏乐观，无法回答「上线后遇到新岗位效果如何」。
   - 实测切分：train 6,401 / val 1,372 / test 1,372；三份平均月薪偏差 ≤ `split.stratify_tolerance=0.02`，每份 ≥ `split.min_rows_per_split=500`。超容差按 `seed+offset` 确定性重试，最多 `split.max_attempts=64`（本次 offset=1）。
 - **实体约束**：`(公司名称, 职位, 地区)` 不跨切分（R2 后天然成立，再由断言复核，实测交集 0）。**公司允许跨切分**：7,748 家公司中 33 家岗位 >5 条，公司名有别名（「华为/华为技术有限公司/西安华为」），分组收益小、副作用大（ADR 0001）。
-- **A9 时间断言**：不伪造 `posted_at`；采用任务书允许的另一条证据——「同一实体不跨切分」+「禁用列不进输入」，均有正例与反例测试（`tests/unit/test_schema_contract.py`、`tests/unit/test_prepare.py`）。
+- **时间断言**：不伪造 `posted_at`；用「同一实体不跨切分」+「禁用列不进输入」作为防泄漏证据，均有正例与反例测试（`tests/unit/test_schema_contract.py`、`tests/unit/test_prepare.py`）。
 - **预处理**：编码/缩放只在**训练集** `fit`，验证/测试只 `transform`；`OneHotEncoder(handle_unknown="ignore")` 与模型同装一个 `Pipeline`。
 
 ### 3.4 决策：预测值怎么被用
@@ -81,7 +80,7 @@
 - **规则**：直接使用回归点预测（`decision.rule=point_estimate`），不设阈值、不输出概率。业务上按预测月薪排序或作为参考值展示。
 - **为什么不再做阈值**：输出是元/月后，阈值变成主观业务参数；塞进模型会让口径复杂且无法验证。阈值若需要，由使用方在展示层设定，不进模型包。
 - **测试集只用一次**：模型选择、超参不得在测试集上碰；验证集只用于比较 active 模型并选 production。
-- **门禁口径**（D 执行、B 提供指标）：① 主指标不差于基线；② 不差于现任 champion 减 `gate.tolerance`；③ 最差切片与整体差距 ≤ `gate.slice_gap_max`。首版报告后已校准：`tolerance=0.0`、`slice_gap_max=0.55`（ADR 0005 → 0006，改值须同步 ADR）。
+- **门禁口径**：① 主指标不差于基线；② 不差于现任 champion 减 `gate.tolerance`；③ 最差切片与整体差距 ≤ `gate.slice_gap_max`。首版报告后已校准：`tolerance=0.0`、`slice_gap_max=0.55`（ADR 0005 → 0006，改值须同步 ADR）。
 
 ## 4. 主指标与朴素基线
 
@@ -102,8 +101,8 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
    ──▶ reports/eval.json / eval.md / compare.md ──▶ bundle.save
 ```
 
-- `build_features` 是唯一特征工程入口；C 的 `predict`、D 的 `service` 都调它，**推理侧不许重抄**。
-- 数据层只依赖 `config`（`data → config`），不 import 训练代码，由 C 的 import-linter 守。
+- `build_features` 是唯一特征工程入口；`predict`、`service` 都调它，**推理侧不许重抄**。
+- 数据层只依赖 `config`（`data → config`），不 import 训练代码，由 import-linter 分层契约守。
 
 ## 6. 做到什么程度（含「不做什么」）
 
@@ -131,33 +130,35 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 | 禁用列进输入（反例） | `features.yaml` 的 `model_features` 临时加一个 source 指向薪资列 | 抛 `LeakageError`，指出列名与规则 |
 | 实体跨切分（反例） | 手工把同一 `(公司,职位,地区)` 复制到两个切分再校验 | 抛 `LeakageError`，指出实体键与行 |
 | 目标契约（反例） | 把一条 `monthly_salary_max` 改成 0 或 500000，或改成字符串 | 抛 `LeakageError`（目标必须是 `[1000, 200000]` 内的有限数值） |
-| 字段契约（A9，反例） | 从 city `allowed` 删掉「昆明」再跑 prepare；或把 `dtype` 写成 `float` | 抛 `SchemaError`，指出列名、越界值或非法 dtype |
+| 字段契约（反例） | 从 city `allowed` 删掉「昆明」再跑 prepare；或把 `dtype` 写成 `float` | 抛 `SchemaError`，指出列名、越界值或非法 dtype |
 | prepare 集成（正例） | `uv run pytest tests/unit/test_prepare.py -q` | 三份 parquet + manifest + 清洗日志；连跑两次 manifest 逐字节一致；泄漏配置在写盘前失败 |
 | 切分不均衡（反例） | 把 `split.train_ratio` 改成 0.95 | 抛 `SplitError`（行数低于下限或目标均值超容差） |
-| 口径三者一致 | 随机指一个口径，A 复述并当场 `grep` 配置与代码 | 同一个值、同一个键 |
+| 口径三者一致 | 随机抽一个口径，核对文档、配置键与代码 | 同一个值、同一个键 |
 
 ## 8. 口径 → 配置键对照表
 
-| 口径 | 取值 | 配置键 | 归属 |
-|---|---|---|---|
-| 切分比例 | 0.70 / 0.15 / 0.15 | `split.train_ratio` / `val_ratio` / `test_ratio` | `base.yaml`（B） |
-| 切分方式 | 按目标分位桶分层（5 桶） | `split.stratify_bins` | `base.yaml` |
-| 随机种子 | 42 | `split.seed` | `base.yaml` |
-| 实体键 | `公司名称,职位,地区` | `split.entity_keys` | `base.yaml` |
-| 重复处理 | 保留首条 | `clean.dedup_keep=first` | `base.yaml` |
-| 分层容差 / 重试次数 / 最小切分行数 | 0.02 / 64 / 500 | `split.stratify_tolerance` / `max_attempts` / `min_rows_per_split` | `base.yaml` |
-| 目标列名 / 单位 / 展示单位 | `monthly_salary_max` / `cny_per_month` / 元/月 | `label.name` / `label.unit` / `label.display_unit` | `base.yaml` |
-| 目标取值 | 岗位薪资区间最高值 | `label.parse=range_max` | `base.yaml` |
-| 目标合法区间 | 1000 – 200000（元/月） | `label.valid_min_cny` / `valid_max_cny` | `base.yaml` |
-| 目标折算 | 区间最高值；年薪÷12；日薪×21.75；时薪×21.75×8 | `label.parse` / `annual_months` / `workdays_per_month` / `hours_per_day` | `base.yaml` |
-| 主指标 / 辅助 | `mae` / `rmse`,`r2` | `metrics.primary` / `secondary` | `base.yaml` |
-| 决策规则 | 回归点预测 | `decision.rule=point_estimate` | `base.yaml` |
-| 基线 / 生产模型 | `dummy` / 验证集主指标最小者 | `models.baseline` / `production` + `selection_rule` | `base.yaml` |
-| 门禁 | tolerance 0.0；slice_gap_max 0.55（ADR 0006） | `gate.tolerance` / `gate.slice_gap_max` | `base.yaml` |
-| 批量预测上限 | 1000 条 | `service.max_batch_size` | `base.yaml`（D） |
-| 进模型 / 输入字段 / 禁用 / 切片列 | 见文件 | `model_features` / `input_fields` / `banned_features` / `slices` | `features.yaml`（A） |
+| 口径 | 取值 | 配置键 |
+|---|---|---|
+| 切分比例 | 0.70 / 0.15 / 0.15 | `split.train_ratio` / `val_ratio` / `test_ratio` |
+| 切分方式 | 按目标分位桶分层（5 桶） | `split.stratify_bins` |
+| 随机种子 | 42 | `split.seed` |
+| 实体键 | `公司名称,职位,地区` | `split.entity_keys` |
+| 重复处理 | 保留首条 | `clean.dedup_keep=first` |
+| 分层容差 / 重试次数 / 最小切分行数 | 0.02 / 64 / 500 | `split.stratify_tolerance` / `max_attempts` / `min_rows_per_split` |
+| 目标列名 / 单位 / 展示单位 | `monthly_salary_max` / `cny_per_month` / 元/月 | `label.name` / `label.unit` / `label.display_unit` |
+| 目标取值 | 岗位薪资区间最高值 | `label.parse=range_max` |
+| 目标合法区间 | 1000 – 200000（元/月） | `label.valid_min_cny` / `valid_max_cny` |
+| 目标折算 | 区间最高值；年薪÷12；日薪×21.75；时薪×21.75×8 | `label.parse` / `annual_months` / `workdays_per_month` / `hours_per_day` |
+| 主指标 / 辅助 | `mae` / `rmse`,`r2` | `metrics.primary` / `secondary` |
+| 决策规则 | 回归点预测 | `decision.rule=point_estimate` |
+| 基线 / 生产模型 | `dummy` / 验证集主指标最小者 | `models.baseline` / `production` + `selection_rule` |
+| 门禁 | tolerance 0.0；slice_gap_max 0.55（ADR 0006） | `gate.tolerance` / `gate.slice_gap_max` |
+| 批量预测上限 | 1000 条 | `service.max_batch_size` |
+| 进模型 / 输入字段 / 禁用 / 切片列 | 见文件 | `model_features` / `input_fields` / `banned_features` / `slices`（`features.yaml`） |
 
-**变更流程**：口径数字变化时，`docs/design.md` + `docs/adr/` + `configs/` 必须同一次提交；只改一处即视为文档与代码不一致（红线）。A 新需要的 `base.yaml` 键向 B 提，B 加校验，同一提交完成。
+除最后一行在 `features.yaml` 外，其余键都在 `base.yaml`。
+
+**变更流程**：口径数字变化时，`docs/design.md` + `docs/adr/` + `configs/` 必须同一次提交；只改一处即视为文档与代码不一致（红线）。
 
 ## 9. 已知风险与复盘点
 
@@ -167,4 +168,4 @@ raw xlsx ──fetch.py（来源/许可/sha256 校验）──▶ 3 个 sheet �
 4. **学历/经验列串列**（各 117 行）已按 R5/R6 归一；后续数据版本若激增，需回看采集逻辑。
 5. **薪资长尾**：P99 为 60,000，极少数岗位拉高 RMSE；主指标用 MAE，RMSE 只作辅助。
 6. **日薪/时薪 124 行**按 21.75×8 折算，是口径假设；改变折算方式必须改 ADR。
-7. **`base.yaml` 回归段**由 A 先行落地（B 负责后续超参、门禁与质量门槛）；改口径值仍需与本文、ADR 同一次提交。
+7. **改口径值需三处同步**：`base.yaml`、本文、ADR 同一次提交。

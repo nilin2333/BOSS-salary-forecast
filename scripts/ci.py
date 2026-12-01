@@ -3,8 +3,7 @@
 只依赖标准库 + PyYAML；所有检查命令都能在不联网的干净环境里用 ``uv run`` 复现。
 用法：``uv run python scripts/ci.py``
 
-为什么不把门槛写在脚本里：``脚本里写死 60`` 和 ``pyproject 里写死 60`` 是同一个数字的两份拷贝，
-调低任何一份都不该悄悄生效。这里只读配置，配置改低时 ``tests/architecture/test_guards.py`` 会变红。
+门槛只读配置，不在这里写死：配置改低时 ``tests/architecture/test_guards.py`` 会变红。
 """
 
 from __future__ import annotations
@@ -26,8 +25,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 BASE_CONFIG = ROOT / "configs" / "base.yaml"
 
-#: 质量门的道数（顺序即执行顺序）；与 ``quality.ci_steps`` 对照，
-#: 数量对不上说明有人加门/删门却没同步配置。
+#: 质量门的道数（顺序即执行顺序）；与 ``quality.ci_steps`` 对照，数量对不上即报错
 STEP_NAMES: tuple[str, ...] = (
     "ruff 静态检查",
     "ruff 格式检查",

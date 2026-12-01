@@ -1,4 +1,4 @@
-"""D：注册表审计日志（registry.md「审计（write-ahead）」）。
+"""注册表审计日志（registry.md「审计（write-ahead）」）。
 
 一行一个 JSON 对象，字段顺序固定；先落审计并 fsync，再改 ``aliases.json``。
 历史只追加，不重写、不补写。

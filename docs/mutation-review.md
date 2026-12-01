@@ -1,4 +1,4 @@
-# 变异测试审查（C10）
+# 变异测试审查
 
 本文件记录**存活的变异体**及其处理：补测试，或说明为什么不补。机器可读结果见 [`reports/mutation/report.json`](../reports/mutation/report.json)，摘要见 [`reports/mutation/report.md`](../reports/mutation/report.md)。
 

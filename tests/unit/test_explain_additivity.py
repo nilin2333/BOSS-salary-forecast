@@ -1,6 +1,6 @@
-"""B（M6）：SHAP 加和性 + 单条解释 + 包加载一致性。
+"""SHAP 加和性 + 单条解释 + 包加载一致性。
 
-加和是 graded 的硬指标：expected_value + Σ贡献 == 模型预测月薪（元/月）。
+加和是硬指标：expected_value + Σ贡献 == 模型预测月薪（元/月）。
 全部用合成数据，不读真实数据。
 """
 
@@ -111,7 +111,7 @@ def test_dummy_contributions_are_zero(fitted: Fitted) -> None:
 
 
 def test_consistency_after_bundle_roundtrip(fitted: Fitted) -> None:
-    """B12：从**真实 bundle**加载后解释同一输入，与训练时的原始输出一致 ——
+    """从**真实 bundle**加载后解释同一输入，与训练时的原始输出一致 ——
     证明「解释的模型 = 导出的模型」。走 save_bundle / load_bundle 全链路，
     而不是 joblib 等价物。"""
 

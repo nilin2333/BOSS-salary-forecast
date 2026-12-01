@@ -1,4 +1,4 @@
-"""D：服务与注册表验收测试的合成数据夹具（不读真实 data/ 与 models/）。"""
+"""服务与注册表验收测试的合成数据夹具（不读真实 data/ 与 models/）。"""
 
 from __future__ import annotations
 

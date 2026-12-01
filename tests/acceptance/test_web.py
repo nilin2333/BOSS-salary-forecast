@@ -1,4 +1,4 @@
-"""D：页面（X10）验收：静态资源、schema 驱动、四态入口。"""
+"""页面验收：静态资源、schema 驱动、四态入口。"""
 
 from __future__ import annotations
 

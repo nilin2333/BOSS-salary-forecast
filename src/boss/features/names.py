@@ -1,4 +1,4 @@
-"""A：模型列 → 可读名（喂给 SHAP 解释、/schema 与页面）。
+"""模型列 → 可读名（喂给 SHAP 解释、/schema 与页面）。
 
 唯一真相是 features/build.py 的 MODEL_COLUMNS；本模块必须与它逐列对应，
 tests/unit/test_names.py 会在缺列/多列时变红。

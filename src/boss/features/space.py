@@ -1,4 +1,4 @@
-"""B：特征空间与编码列切片的唯一实现（任务 M5 / M6）。
+"""特征空间与编码列切片的唯一实现。
 
 模型输入列的**顺序**来自 ``boss.features.build.MODEL_COLUMNS``，而该常量在导入时从
 ``configs/features.yaml`` 的 ``model_features`` 读取（单一来源）。本模块只做两件事：

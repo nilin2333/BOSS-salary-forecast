@@ -1,7 +1,7 @@
-"""B：回归指标计算（任务 M5）。
+"""回归指标计算。
 
 主指标 MAE（元/月），辅 RMSE + R²；另按 features.yaml 的 slices 段算切片指标
-（供 D 的门禁 slice_gap_max 使用）。纯函数，无 IO，便于单元测试。
+（供门禁 slice_gap_max 使用）。纯函数，无 IO，便于单元测试。
 """
 
 from __future__ import annotations

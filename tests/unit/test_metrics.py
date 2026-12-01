@@ -1,4 +1,4 @@
-"""B（M5）：回归指标计算与切片指标。纯函数单测，不读真实数据。"""
+"""回归指标计算与切片指标。纯函数单测，不读真实数据。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from boss.models.preprocess import FEATURE_ORDER
 
 
 def test_feature_order_matches_build_single_source_of_truth() -> None:
-    """B 的预处理器特征顺序必须与 A 的 build.MODEL_COLUMNS 逐列一致，
+    """预处理器特征顺序必须与 build.MODEL_COLUMNS 逐列一致，
     否则训练/推理/SHAP 会发生特征语义漂移（经验：工件一致性）。"""
 
     assert list(FEATURE_ORDER) == list(MODEL_COLUMNS)

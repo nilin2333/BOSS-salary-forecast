@@ -1,9 +1,9 @@
-# BOSS 直聘月薪预测 —— 唯一数字真相（负责人：B）
+# BOSS 直聘月薪预测 —— 唯一数字真相
 # 规则：
 #   1. 代码里不出现任何口径数字；所有切分/种子/阈值/超参/路径/门禁阈值只在这里。
 #   2. 本文每个键在 docs/design.md 第 8 节都有解释；改值必须同步 design.md + ADR。
 #   3. src/boss/config.py 用 pydantic extra="forbid" 加载，拼错键或类型错会当场报错。
-#   4. A 的 prepare 依赖 paths / label / split / clean 段。
+#   4. prepare 依赖 paths / label / split / clean 段。
 seed: &SEED 42
 
 paths:
@@ -64,14 +64,14 @@ metrics:
 decision:
   rule: point_estimate
 
-# 门禁阈值（D 执行，B 提供指标）；slice_gap_max 已按报告校准（ADR 0006）
+# 门禁阈值；slice_gap_max 已按报告校准（ADR 0006）
 gate:
   tolerance: 0.0
   slice_gap_max: 0.55
 
-# 模型（X1 插件注册表）：active 列表里的都训练并出现在 compare.md；
+# 模型（插件注册表）：active 列表里的都训练并出现在 compare.md；
 # production 是打进模型包的那个。加模型只需新建 src/boss/models/<name>.py
-# 并在这里 active 加名字，train 调用方一行不改。
+# 并在这里 active 加名字，train 调用方不改。
 models:
   active: [dummy, ridge, histgb]
   # 基线模型名：必须出现在 active 里；报告与门禁的「必须越过」对象
@@ -92,7 +92,7 @@ models:
       max_leaf_nodes: 31
       l2_regularization: 1.0
 
-# SHAP 解释口径（M6）
+# SHAP 解释口径
 explain:
   # 背景数据只从训练集采样，份数写进报告；不碰测试集
   background_samples: 200
@@ -106,11 +106,11 @@ explain:
   # expected_value + Σ贡献 与原始预测值（元/月）的容差
   additivity_tolerance: 1.0e-6
 
-# 推理服务（D 执行，serve.md）：批量上限只在这里，服务缺键时报错不默认 1000。
+# 推理服务（serve.md）：批量上限只在这里，服务缺键时报错不默认 1000。
 service:
   max_batch_size: 1000
 
-# 质量门（C 执行，任务 M8 / C8）：门槛只允许写在这一段，
+# 质量门：门槛只允许写在这一段，
 # scripts/ci.py 从这里读并传给命令；tests/architecture/test_guards.py 守住这些值不被悄悄调低。
 quality:
   # pytest --cov-fail-under：低于它就变红（历史基线 60，随测试补全上调）

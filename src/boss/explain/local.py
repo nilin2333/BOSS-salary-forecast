@@ -1,8 +1,8 @@
-"""B：单条 / 多条 SHAP 解释（任务 M6）。
+"""单条 / 多条 SHAP 解释。
 
-接口契约（分工 2.1）：``explain.one(model, row) -> {expected_value, contributions}``。
+接口契约：``explain.one(model, row) -> {expected_value, contributions}``。
 - ``model`` 是已加载的 sklearn Pipeline（含预处理器 + 模型），由调用方传入；
-  本模块不 ``import boss.models``（遵守分层契约），只读取 model 对象的内部步骤。
+  本模块不 ``import boss.models``，只读取 model 对象的内部步骤。
 - ``row`` 是 ``build_features`` 之后的 DataFrame（一行或多行）。
 - 贡献在 **预测月薪上限（元/月）** 空间，单位写入返回值；加和严格成立：
   ``expected_value + Σ贡献 == pipeline.predict(row)``。
@@ -80,13 +80,13 @@ def _raw_shap(
     n_features = len(FEATURE_ORDER)
 
     if isinstance(inner, _TREE_ESTIMATORS):
-        # TreeSHAP 精确、无需采样：不传 masker，sag 内部按模型预测路径算
-        # expected_value，加和严格成立（传 masker 会改基准值，反而破坏加和性）。
+        # TreeSHAP 精确、无需采样：不传 masker，expected_value 由模型预测路径算出，
+        # 加和严格成立（传 masker 会改基准值，反而破坏加和性）。
         explainer = shap.TreeExplainer(inner)
         shap_values = np.asarray(explainer.shap_values(z))
         expected = explainer.expected_value
     elif isinstance(inner, _LINEAR_ESTIMATORS):
-        # sag 用 Independent masker，max_samples 显式给全量背景行数：
+        # 线性模型用 Independent masker，max_samples 显式给全量背景行数：
         # shap 默认上限 100 会悄悄降采样，导致报告写「200 条背景」但实际只用 100 条。
         linear_masker = shap.maskers.Independent(
             np.asarray(

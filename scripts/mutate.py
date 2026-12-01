@@ -1,4 +1,4 @@
-"""变异测试（任务 M10 / C10）：故意改坏关键代码，看单元测试能不能抓到。
+"""变异测试：故意改坏关键代码，看单元测试能不能抓到。
 
 规则（写进 docs/self-assessment.md 与 reports/mutation/report.md）：
 - 至少两个步骤：``clean.py``（清洗与目标解析）与 ``decision.py``（点预测决策）；
@@ -315,7 +315,7 @@ def main() -> int:
 
 def render_markdown(report: dict[str, Any]) -> str:
     lines = [
-        "# 变异测试报告（C10）",
+        "# 变异测试报告",
         "",
         f"- 覆盖步骤：{', '.join(f'`{step}`' for step in report['steps'])}",
         f"- 变异体合计：{report['mutants']}；抓到：{report['killed']}；"

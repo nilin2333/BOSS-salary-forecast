@@ -1,4 +1,4 @@
-"""A：build_features 单测（合成数据，不读真实 data/）。"""
+"""build_features 单测（合成数据，不读真实 data/）。"""
 
 from pathlib import Path
 

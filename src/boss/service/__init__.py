@@ -1,7 +1,7 @@
-"""D：推理服务（任务 M10）。
+"""推理服务。
 
 对外：``create_app`` 应用工厂、启动装载 ``load_startup_bundle``、统一错误契约。
-服务只消费 C 的模型包与 ``predict_one/predict_many``，不 import 训练路径。
+服务只消费模型包与 ``predict_one/predict_many``，不 import 训练路径。
 """
 
 from __future__ import annotations

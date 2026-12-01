@@ -1,10 +1,7 @@
-"""A：prepare 子命令编排（任务 M4 / A8）。
+"""prepare 子命令编排。
 
 一条命令：校验原始 xlsx → 清洗（R1–R9）→ 防泄漏/字段契约断言 → 分层切分 → 写 parquet + manifest。
 口径数字全部来自 configs/，本模块不写死阈值、比例、种子。
-
-命令行只允许覆盖配置文件路径（结构.md 第 5 节约定）。
-configs/base.yaml 由 B 维护；缺键时明确报出键名，不静默用默认值。
 """
 
 from __future__ import annotations
@@ -73,7 +70,7 @@ def _get(cfg: Mapping[str, Any], dotted: str) -> Any:
     node: Any = cfg
     for part in dotted.split("."):
         if not isinstance(node, Mapping) or part not in node:
-            raise ConfigError(f"configs/base.yaml 缺少键 {dotted}（负责人：B）")
+            raise ConfigError(f"configs/base.yaml 缺少键 {dotted}")
         node = node[part]
     return node
 
@@ -127,7 +124,7 @@ def prepare(
     manifest_path = _resolve(_get(base_cfg, "paths.manifest"))
     cleaning_log_path = _resolve(_get(base_cfg, "paths.cleaning_log"))
 
-    # A3：先校验原始文件指纹，杜绝「版本换了却继续用旧口径」。
+    # 先校验原始文件指纹，避免「版本换了却继续用旧口径」。
     raw_sha256 = verify_raw_data(raw_path)
 
     threshold_min = float(_get(base_cfg, "label.valid_min_cny"))

@@ -1,13 +1,13 @@
-# 规格卡：推理入口 `predict`（C｜M7 / C4）
+# 规格卡：推理入口 `predict`
 
 > 状态：**已实现**（`src/boss/predict.py` + `tests/unit/test_predict_validation.py`）。
 > `boss predict --input <csv>` 已接进 CLI；`explain=True` 需要模型包里的背景数据。
-> 消费者：D 的服务（[serve.md](serve.md)）。
-> 上游依赖：A 的 `features.build.build_features`、B 的 `explain.one`、C 的 `bundle.load_bundle`。
+> 消费者：推理服务（[serve.md](serve.md)）。
+> 上游依赖：`features.build.build_features`、`explain.one`、`bundle.load_bundle`。
 
 ## 1. 目标
 
-- 输入是**原始字段**（7 个中文列名），不是模型列；特征工程调 A 的 `build_features`，**不重抄**；
+- 输入是**原始字段**（7 个中文列名），不是模型列；特征工程调 `build_features`，**不重抄**；
 - 缺列、类型错、取值越界**不静默填充**，错误能定位到字段；
 - 一次调用同时返回预测、决策与逐特征贡献，服务不用自己拼解释。
 
@@ -95,6 +95,6 @@ uv run boss predict --input samples.csv --explain   # 同时给逐特征贡献�
 
 ## 7. 不做什么
 
-- **不做 UI、不做 CSV 解析容错**：页面与批量上限归 D（`service.max_batch_size` → 413）；
-- **不实现注册表版本选择**：用哪个包由调用方（D 的 `serve` 或 CLI 参数）决定；
+- **不做 UI、不做 CSV 解析容错**：页面与批量上限归服务（`service.max_batch_size` → 413）；
+- **不实现注册表版本选择**：用哪个包由调用方（`serve` 或 CLI 参数）决定；
 - **不缓存模型包**：一次调用一个 `Bundle`，缓存是服务的职责。

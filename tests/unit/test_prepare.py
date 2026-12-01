@@ -1,4 +1,4 @@
-"""A：prepare 端到端集成测试（合成小数据，不读真实 data/）。"""
+"""prepare 端到端集成测试（合成小数据，不读真实 data/）。"""
 
 from __future__ import annotations
 

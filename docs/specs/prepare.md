@@ -1,6 +1,6 @@
 # 规格卡：`boss prepare`（数据准备）
 
-> 负责人：A　阶段：P1–P2　实现：[prepare.py](../../src/boss/data/prepare.py)、[clean.py](../../src/boss/data/clean.py)、[split.py](../../src/boss/data/split.py)、[manifest.py](../../src/boss/data/manifest.py)、[schema.py](../../src/boss/data/schema.py)
+> 实现：[prepare.py](../../src/boss/data/prepare.py)、[clean.py](../../src/boss/data/clean.py)、[split.py](../../src/boss/data/split.py)、[manifest.py](../../src/boss/data/manifest.py)、[schema.py](../../src/boss/data/schema.py)
 > 口径依据：[design.md](../design.md) 3.1–3.3、[ADR 0001](../adr/0001-split.md)
 
 ## 目标
@@ -9,17 +9,17 @@
 
 ## 输入
 
-| 输入 | 归属 | 用途 |
-|---|---|---|
-| `configs/base.yaml` | B | `paths.*`、`label.*`、`split.*`、`clean.dedup_keep` |
-| `configs/features.yaml` | A | `input_fields` / `model_features` / `banned_features` / `slices`；pydantic `extra="forbid", strict=True` 校验 |
-| `data/raw/boss直聘数据.xlsx` | 不入 Git | 3 个 sheet；sha256 记录进 manifest |
+| 输入 | 用途 |
+|---|---|
+| `configs/base.yaml` | `paths.*`、`label.*`、`split.*`、`clean.dedup_keep` |
+| `configs/features.yaml` | `input_fields` / `model_features` / `banned_features` / `slices`；pydantic `extra="forbid", strict=True` 校验 |
+| `data/raw/boss直聘数据.xlsx` | 3 个 sheet；sha256 记录进 manifest；不入 Git |
 
 ## 输出
 
 | 产物 | 说明 |
 |---|---|
-| `data/processed/{train,val,test}.parquet` | 清洗后数据，含回归目标 `monthly_salary_max`；不含任何薪资原始列或 `high_salary` |
+| `data/processed/{train,val,test}.parquet` | 清洗后数据，含回归目标 `monthly_salary_max`；不含任何薪资原始列 |
 | `data/manifest.json` | 原始 sha256、行数、sheet 分布、各切分行数/目标均值·中位数·标准差/列清单/内容指纹、配置与特征指纹、清洗规则计数 |
 | `data/processed/cleaning_log.json` | R1–R10 每条规则的影响行数与说明 |
 
@@ -39,9 +39,9 @@
 
 ## 不做
 
-- 不做特征编码、不训练、不评估、不写 `reports/`（B 的 `boss train`）；
+- 不做特征编码、不训练、不评估、不写 `reports/`（这些属于 `boss train`）；
 - 不下载原始数据（`fetch` 单独做，README 给下载方式与 sha256）；
-- 不改 `configs/base.yaml`（B 的文件）；缺键明确报错，不静默用默认值；
+- 不改 `configs/base.yaml`；缺键明确报错，不静默用默认值；
 - 不在切分后重新拟合预处理（预处理属于 Pipeline，只在训练集 fit）。
 
 ## 完成标准与验收命令
@@ -59,12 +59,7 @@
 
 ## 错误契约
 
-- 配置缺键：`ConfigError`，消息含完整键名与「负责人：B」；
+- 配置缺键：`ConfigError`，消息含完整键名；
 - 数据/特征不合约：`SchemaError`，消息含列名、实际类型或越界样例；
 - 泄漏：`LeakageError`，消息含规则名、列名、行号或实体样例；
-- 缺 `openpyxl`：提示「请 C 在 pyproject.toml 增加 openpyxl 依赖」，不静默失败。
-
-## 已知依赖
-
-- `base.yaml` 已由 A 补齐 `paths/label/split/clean` 最小可用配置；B 负责后续超参、门禁与质量门槛；
-- `boss` 入口由 C 在 `cli.py` / `pyproject.toml` 挂载，六条子命令均已接通。
+- 缺 `openpyxl`：提示在 `pyproject.toml` 增加 openpyxl 依赖，不静默失败。

@@ -1,4 +1,4 @@
-"""B：配置加载与可复现（任务 M3）。
+"""配置加载与可复现。
 
 唯一真相是 configs/base.yaml + configs/features.yaml：
 - pydantic ``extra="forbid"``，拼错的键 / 错误的类型当场报错并指出键名，不静默用默认值；
@@ -92,7 +92,7 @@ class MetricsCfg(BaseModel):
 
 
 class DecisionCfg(BaseModel):
-    """ADR 0003：点预测，不设阈值、不输出概率；不接受历史遗留的 search 键。"""
+    """ADR 0003：点预测，不设阈值、不输出概率。"""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -107,7 +107,7 @@ class GateCfg(BaseModel):
 
 
 class ModelsCfg(BaseModel):
-    """X1 插件注册表。
+    """模型插件注册表。
 
     - ``active``：全部训练并出现在对比表；
     - ``baseline``：对比与门禁用到的基线模型名，必须在 ``active`` 里；
@@ -147,7 +147,7 @@ class ServiceCfg(BaseModel):
 
 
 class QualityCfg(BaseModel):
-    """质量门门槛（C8）：只写在 base.yaml 的 quality 段，scripts/ci.py 从这里读。"""
+    """质量门门槛：只写在 base.yaml 的 quality 段，scripts/ci.py 从这里读。"""
 
     model_config = ConfigDict(extra="forbid")
 

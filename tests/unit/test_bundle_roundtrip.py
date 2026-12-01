@@ -1,4 +1,4 @@
-"""C（M7）：模型包 save/load + metadata 契约。
+"""模型包 save/load + metadata 契约。
 
 全部用合成小数据，不读真实 ``data/``。重点验证三件事：
 1. 存进去的模型与取出来的是同一个（预测逐位一致）；
@@ -38,7 +38,7 @@ _EXPS = ["应届/1年内", "1-3年", "3-5年"]
 
 
 def _make(n: int = 120, seed: int = 11) -> tuple[pd.DataFrame, np.ndarray]:
-    """合成特征表（列名与 A 的 build_features 输出一致）+ 连续目标（元/月）。"""
+    """合成特征表（列名与 build_features 输出一致）+ 连续目标（元/月）。"""
 
     g = np.random.default_rng(seed)
     df = pd.DataFrame(
@@ -251,7 +251,7 @@ def test_save_rejects_object_without_predict(tmp_path: Path) -> None:
 
 
 def test_train_helper_saves_loadable_bundle(tmp_path: Path) -> None:
-    """B 的 train 末尾调用点（``_save_bundle_best_effort``）能直接产出可加载的包。"""
+    """train 末尾调用点（``_save_bundle_best_effort``）能直接产出可加载的包。"""
 
     from boss.evaluation import train as train_module
 

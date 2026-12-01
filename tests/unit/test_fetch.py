@@ -1,4 +1,4 @@
-"""A：原始数据 sha256 校验单测（合成临时文件，不读真实 data/）。"""
+"""原始数据 sha256 校验单测（合成临时文件，不读真实 data/）。"""
 
 import hashlib
 from pathlib import Path

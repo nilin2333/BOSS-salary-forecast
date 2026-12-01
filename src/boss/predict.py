@@ -1,14 +1,12 @@
-"""C：推理入口（任务 M7 / C4）。
+"""推理入口（契约见 ``docs/specs/predict.md``）。
 
-契约见 ``docs/specs/predict.md``，一句话：
-
-- 输入是**原始字段**（``features.yaml`` 的 ``input_fields``），特征工程调 A 的 ``build_features``；
+- 输入是原始字段（``features.yaml`` 的 ``input_fields``），特征工程复用 ``build_features``；
 - 缺列、类型错、取值越界、禁用列、空批量一律抛 ``PredictError``（带 ``code`` 与 ``field``），
   不静默填默认值；
-- 一次调用返回 ``prediction + decision + explanation``，解释由 B 的 ``explain_one`` 产出，
-  背景数据来自模型包（``background.parquet``），推理时不现采、不碰训练集。
+- 一次调用返回 ``prediction + decision + explanation``，背景数据来自模型包
+  （``background.parquet``），推理时不现采、不碰训练集。
 
-分层：本模块只 import ``bundle`` / ``features`` / ``explain``，
+本模块只 import ``bundle`` / ``features`` / ``explain``，
 不碰 ``data`` / ``models`` / ``evaluation``。
 """
 
@@ -24,7 +22,7 @@ from boss.explain import explain_one
 from boss.features.build import build_features
 from boss.features.contract import FeaturesContract, InputFieldSpec, load_features_contract
 
-#: 批量条数上限不在这里管：由服务读 base.yaml 的 service.max_batch_size → 413（D 的实现）
+#: 批量条数上限由服务读 base.yaml 的 service.max_batch_size 控制，这里不管
 PREDICTION_ERROR_CODES: tuple[str, ...] = (
     "invalid_input",
     "missing_field",

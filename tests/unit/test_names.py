@@ -1,4 +1,4 @@
-"""A：模型列可读名单测（与 build.MODEL_COLUMNS 对齐）。"""
+"""模型列可读名单测（与 build.MODEL_COLUMNS 对齐）。"""
 
 import pytest
 

@@ -1,4 +1,4 @@
-"""B：SHAP 背景数据采样（任务 M6）。
+"""SHAP 背景数据采样。
 
 背景数据只能来自训练集（不碰测试集），随机采样固定份数（base.yaml
 explain.background_samples）、固定种子 → 解释结果可复现，份数写进报告。

@@ -1,4 +1,4 @@
-"""B：模型插件注册表（任务 X1 第二档）。
+"""模型插件注册表。
 
 用法：
     from boss.models.registry import register
