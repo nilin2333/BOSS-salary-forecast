@@ -3,7 +3,8 @@
 设计约束：
 - 只做无状态的行级派生（职位类型、关键词 flag、计数、分类透传），不在这里学习词表；
   学习型的编码（OneHotEncoder 等）由 B 放进 Pipeline，随模型包保存，推理时复用；
-- 输出列名固定，下游 features/names.py 负责映射可读名；
+- 模型列名与顺序只来自 ``configs/features.yaml`` 的 ``model_features``（经 FeaturesContract 读取），
+  代码里不维护第二份清单；下游 features/names.py 负责映射可读名；
 - 输出中不得出现任何薪资派生列（断言兜底）。
 """
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 import pandas as pd
 
 from boss.data.schema import SchemaError, assert_no_banned_features
+from boss.features.contract import load_features_contract
 
 REQUIRED_SOURCE_COLUMNS: tuple[str, ...] = (
     "职位",
@@ -24,20 +26,8 @@ REQUIRED_SOURCE_COLUMNS: tuple[str, ...] = (
     "福利",
 )
 
-MODEL_COLUMNS: tuple[str, ...] = (
-    "title_type",
-    "is_senior",
-    "is_architect",
-    "is_intern",
-    "is_urgent",
-    "city",
-    "company_type",
-    "company_size",
-    "experience",
-    "education",
-    "skill_count",
-    "benefit_count",
-)
+#: 模型输入列名与顺序：唯一来源是 configs/features.yaml 的 model_features
+MODEL_COLUMNS: tuple[str, ...] = tuple(load_features_contract().model_names)
 
 #: 职位类型枚举；归类规则见 ``_TITLE_KEYWORDS``，无命中记「其他」
 TITLE_TYPES: tuple[str, ...] = (

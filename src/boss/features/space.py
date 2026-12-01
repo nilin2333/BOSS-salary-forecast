@@ -1,15 +1,12 @@
 """B：特征空间与编码列切片的唯一实现（任务 M5 / M6）。
 
-模型输入列的**顺序**来自 A 的 ``boss.features.build.MODEL_COLUMNS``（唯一真相），
-本模块只做两件事：
+模型输入列的**顺序**来自 ``boss.features.build.MODEL_COLUMNS``，而该常量在导入时从
+``configs/features.yaml`` 的 ``model_features`` 读取（单一来源）。本模块只做两件事：
 
 1. 重导出 ``FEATURE_ORDER``，并给出「数值 / 分类」划分，供 ``models.preprocess``
    构造 ``ColumnTransformer``；
 2. ``original_feature_slices`` 把训练好的预处理器输出列切成
    ``{原始特征: 编码空间列下标}``，供解释层把 one-hot 的贡献聚合回原始特征。
-
-为什么不在导入时读 ``features.yaml``：模块导入不应做文件 IO；YAML 与代码是否一致由
-``tests/unit/test_metrics.py`` 断言 ``FEATURE_ORDER == MODEL_COLUMNS`` 来守。
 """
 
 from __future__ import annotations

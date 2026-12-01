@@ -24,6 +24,7 @@ from boss.bundle import load_bundle
 from boss.config import DEFAULT_BASE_CONFIG, DEFAULT_FEATURES_CONFIG, load_config
 from boss.data import prepare as prepare_module
 from boss.evaluation.train import run_train
+from boss.features.build import MODEL_COLUMNS
 from boss.predict import PredictError, predict_one
 
 _CITIES = ["北京", "上海", "杭州", "成都", "昆明"]
@@ -126,7 +127,7 @@ def test_prepare_writes_splits_and_manifest(pipeline: dict[str, Any]) -> None:
     assert rows == sum(
         pipeline["report"]["dataset"][name]["rows"] for name in ("train", "val", "test")
     )
-    assert len(manifest["model_features"]) == 12
+    assert len(manifest["model_features"]) == len(MODEL_COLUMNS)
 
 
 def test_train_writes_report_and_bundle(pipeline: dict[str, Any]) -> None:
