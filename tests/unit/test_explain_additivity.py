@@ -35,7 +35,7 @@ def _make(n: int, seed: int) -> tuple[pd.DataFrame, np.ndarray]:
     g = np.random.default_rng(seed)
     df = pd.DataFrame(
         {
-            "title_len": g.integers(2, 30, n),
+            "title_type": g.choice(["后端", "前端", "算法", "测试"], n),
             "is_senior": g.integers(0, 2, n),
             "is_architect": g.integers(0, 2, n),
             "is_intern": g.integers(0, 2, n),

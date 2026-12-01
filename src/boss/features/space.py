@@ -23,6 +23,7 @@ FEATURE_ORDER: tuple[str, ...] = tuple(MODEL_COLUMNS)
 
 #: 需要 OneHotEncoder 的分类特征（其余按数值列透传）
 CATEGORICAL_FEATURES: tuple[str, ...] = (
+    "title_type",
     "city",
     "company_type",
     "company_size",

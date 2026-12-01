@@ -14,7 +14,7 @@
     "expected_value": 16225.84,
     "unit": "cny_per_month",
     "contributions": [
-      {"feature": "title_len", "readable": "职位名称长度", "value": 320.5},
+      {"feature": "title_type", "readable": "职位类型", "value": 320.5},
       {"feature": "is_senior", "readable": "是否高级/资深岗", "value": 850.0},
       {"feature": "is_architect", "readable": "是否架构岗", "value": 420.0},
       {"feature": "is_intern", "readable": "是否实习岗", "value": 0.0},

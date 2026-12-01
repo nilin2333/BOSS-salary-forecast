@@ -153,7 +153,7 @@ predict_many(loaded, records: list[dict], *, explain: bool = False) -> list[dict
       "required": true,
       "widget": "text",
       "allowed": null,
-      "help": "自由文本；派生 title_len / is_senior / is_architect / is_intern / is_urgent"
+      "help": "自由文本；派生 title_type / is_senior / is_architect / is_intern / is_urgent"
     }
   ]
 }

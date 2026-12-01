@@ -14,7 +14,7 @@ from sklearn.pipeline import Pipeline
 
 from boss.bundle import save_bundle
 from boss.config import AppConfig, load_config
-from boss.features.build import MODEL_COLUMNS
+from boss.features.build import MODEL_COLUMNS, TITLE_TYPES
 from boss.features.contract import FeaturesContract, load_features_contract
 from boss.models.preprocess import build_preprocessor
 
@@ -34,7 +34,7 @@ def _feature_frame(rows: int = 24) -> pd.DataFrame:
         "company_size": ["1000-9999"] * rows,
         "experience": [_EXPERIENCE[index % len(_EXPERIENCE)] for index in range(rows)],
         "education": ["本科"] * rows,
-        "title_len": [6 + index % 5 for index in range(rows)],
+        "title_type": [TITLE_TYPES[index % len(TITLE_TYPES)] for index in range(rows)],
         "is_senior": [index % 2 for index in range(rows)],
         "is_architect": [0] * rows,
         "is_intern": [0] * rows,

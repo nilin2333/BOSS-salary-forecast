@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 READABLE_NAMES: dict[str, str] = {
-    "title_len": "职位名称长度",
+    "title_type": "职位类型",
     "is_senior": "是否高级/资深岗",
     "is_architect": "是否架构岗",
     "is_intern": "是否实习岗",

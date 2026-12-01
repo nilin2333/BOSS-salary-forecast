@@ -84,14 +84,14 @@
     ],
     "total_input_rows": 15897
   },
-  "config_fingerprint": "c08a9eaf215be147456a3f48b3fd0fdaf9fe86cdb15ff7cb6e2377be8baf55f8",
+  "config_fingerprint": "8aef1bd081cf73a2fc657f3fe26c28b8ac253cab364276f60a01fa26052c42d6",
   "dataset": "boss-monthly-salary",
   "entity_keys": [
     "公司名称",
     "职位",
     "地区"
   ],
-  "features_fingerprint": "a158e431e56b89efd0a25553aa64e98ba59cbd18969d721d7cfe75e25d11d92f",
+  "features_fingerprint": "7b9109175e923aed1fc8e00922451adb29190b386f2e245cbd89701f8083d162",
   "input_fields": [
     "职位",
     "地区",
@@ -115,7 +115,7 @@
     "workdays_per_month": 21.75
   },
   "model_features": [
-    "title_len",
+    "title_type",
     "is_senior",
     "is_architect",
     "is_intern",

@@ -1,7 +1,7 @@
 """A：特征构建（任务 M4，契约：训练与推理共用同一个 build_features）。
 
 设计约束：
-- 只做无状态的行级派生（长度、关键词 flag、计数、分类透传），不在这里学习词表；
+- 只做无状态的行级派生（职位类型、关键词 flag、计数、分类透传），不在这里学习词表；
   学习型的编码（OneHotEncoder 等）由 B 放进 Pipeline，随模型包保存，推理时复用；
 - 输出列名固定，下游 features/names.py 负责映射可读名；
 - 输出中不得出现任何薪资派生列（断言兜底）。
@@ -25,7 +25,7 @@ REQUIRED_SOURCE_COLUMNS: tuple[str, ...] = (
 )
 
 MODEL_COLUMNS: tuple[str, ...] = (
-    "title_len",
+    "title_type",
     "is_senior",
     "is_architect",
     "is_intern",
@@ -37,6 +37,77 @@ MODEL_COLUMNS: tuple[str, ...] = (
     "education",
     "skill_count",
     "benefit_count",
+)
+
+#: 职位类型枚举；归类规则见 ``_TITLE_KEYWORDS``，无命中记「其他」
+TITLE_TYPES: tuple[str, ...] = (
+    "后端",
+    "前端",
+    "算法",
+    "测试",
+    "运维",
+    "数据",
+    "产品",
+    "设计",
+    "其他",
+)
+
+#: 顺序即优先级：先匹配到的类型生效（「测试开发」归测试而不是后端）
+_TITLE_KEYWORDS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    (
+        "算法",
+        (
+            "算法",
+            "机器学习",
+            "深度学习",
+            "数据挖掘",
+            "人工智能",
+            "图像",
+            "视觉",
+            "nlp",
+            "推荐",
+            "搜索",
+        ),
+    ),
+    ("测试", ("测试", "质量保障", "qa工程师")),
+    (
+        "前端",
+        (
+            "前端",
+            "web前端",
+            "react",
+            "vue",
+            "小程序",
+            "android",
+            "安卓",
+            "ios",
+            "客户端",
+            "移动端",
+            "flutter",
+            "h5",
+        ),
+    ),
+    ("运维", ("运维", "devops", "sre", "实施", "技术支持", "网络工程")),
+    ("数据", ("数据", "etl", "数仓", "大数据", "bi工程师")),
+    ("产品", ("产品",)),
+    ("设计", ("设计", "ui", "ux")),
+    (
+        "后端",
+        (
+            "后端",
+            "服务端",
+            "java",
+            "python",
+            "golang",
+            "c++",
+            "php",
+            "node",
+            ".net",
+            "架构",
+            "开发工程师",
+            "研发工程师",
+        ),
+    ),
 )
 
 
@@ -56,6 +127,21 @@ def _count_items(series: pd.Series) -> pd.Series:
     return series.map(count).astype("int16")
 
 
+def _title_type(series: pd.Series) -> pd.Series:
+    """按职位关键词归类为 ``TITLE_TYPES``；无命中或缺失记「其他」。"""
+
+    def classify(value: object) -> str:
+        text = value.strip().lower() if isinstance(value, str) else ""
+        if not text:
+            return "其他"
+        for label, keywords in _TITLE_KEYWORDS:
+            if any(keyword in text for keyword in keywords):
+                return label
+        return "其他"
+
+    return series.map(classify).astype("string")
+
+
 def build_features(df: pd.DataFrame) -> pd.DataFrame:
     """把清洗后的原始字段转成模型输入（无状态、可重复）。"""
     missing = [c for c in REQUIRED_SOURCE_COLUMNS if c not in df.columns]
@@ -65,7 +151,7 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     title = _text(df["职位"])
     features = pd.DataFrame(index=df.index)
 
-    features["title_len"] = title.str.len().fillna(0).astype("int16")
+    features["title_type"] = _title_type(df["职位"])
     features["is_senior"] = title.str.contains("高级|资深", regex=True).astype("int8")
     features["is_architect"] = title.str.contains("架构", regex=False).astype("int8")
     features["is_intern"] = title.str.contains("实习", regex=False).astype("int8")

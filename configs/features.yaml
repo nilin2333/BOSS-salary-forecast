@@ -15,7 +15,7 @@ input_fields:
     dtype: string
     required: true
     label: 职位名称
-    note: 自由文本；派生 title_len / is_senior / is_architect / is_intern / is_urgent
+    note: 自由文本；派生 title_type / is_senior / is_architect / is_intern / is_urgent
 
   - name: 地区
     dtype: categorical
@@ -68,10 +68,11 @@ input_fields:
 #    source 指原始字段；新列必须同时改 build.py 的 MODEL_COLUMNS 与 names.py。
 # ---------------------------------------------------------------------------
 model_features:
-  - name: title_len
+  - name: title_type
     source: 职位
-    dtype: int
-    label: 职位名称长度
+    dtype: categorical
+    label: 职位类型
+    note: 按职位关键词归类为 后端/前端/算法/测试/运维/数据/产品/设计/其他
   - name: is_senior
     source: 职位
     dtype: int

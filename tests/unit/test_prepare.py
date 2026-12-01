@@ -14,7 +14,7 @@ from boss.data.schema import LeakageError
 
 ENTITY_KEYS = ["公司名称", "职位", "地区"]
 LABEL_FEATURES = [
-    ("title_len", "职位", "int", "职位名称长度"),
+    ("title_type", "职位", "categorical", "职位类型"),
     ("is_senior", "职位", "int", "是否高级/资深岗"),
     ("is_architect", "职位", "int", "是否架构岗"),
     ("is_intern", "职位", "int", "是否实习岗"),
