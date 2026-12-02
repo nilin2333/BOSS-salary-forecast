@@ -18,7 +18,7 @@ _CREATE_MODEL: Any = create_model
 
 
 class PayloadInvalid(ValueError):
-    """一条输入不合法；``field`` 是 JSON 路径（批量时为 ``items[3].地区``）。"""
+    """一条输入不合法；``field`` 是出错的字段名。"""
 
     def __init__(self, field: str | None, message: str) -> None:
         super().__init__(message)
@@ -87,14 +87,12 @@ def schema_payload(
     target_name: str,
     target_unit: str,
     model_version: str,
-    batch_limit: int,
 ) -> dict[str, Any]:
-    """``GET /schema`` 的响应体：字段、控件、允许值、批量上限全部运行时推导。"""
+    """``GET /schema`` 的响应体：字段、控件、允许值全部运行时推导。"""
 
     return {
         "target": {"name": target_name, "unit": target_unit},
         "model_version": model_version,
-        "batch_limit": batch_limit,
         "fields": [_field_payload(field) for field in contract.input_fields],
     }
 

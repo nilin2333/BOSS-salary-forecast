@@ -31,18 +31,6 @@ class InvalidInputError(ServiceError):
         super().__init__("invalid_input", 400, message)
 
 
-class BatchTooLarge(ServiceError):
-    """批量条数超过 service.max_batch_size（413）。"""
-
-    def __init__(self, actual: int, limit: int) -> None:
-        super().__init__(
-            "batch_too_large",
-            413,
-            f"批量请求 {actual} 条，超过上限 {limit} 条（service.max_batch_size）",
-            "items",
-        )
-
-
 class BundleUnavailableError(ServiceError):
     """运行期没有可用的模型包（503）。"""
 

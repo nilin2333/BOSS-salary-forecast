@@ -106,10 +106,6 @@ explain:
   # expected_value + Σ贡献 与原始预测值（元/月）的容差
   additivity_tolerance: 1.0e-6
 
-# 推理服务（serve.md）：批量上限只在这里，服务缺键时报错不默认 1000。
-service:
-  max_batch_size: 1000
-
 # 质量门：门槛只允许写在这一段，
 # scripts/ci.py 从这里读并传给命令；tests/architecture/test_guards.py 守住这些值不被悄悄调低。
 quality:

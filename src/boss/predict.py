@@ -73,7 +73,7 @@ def predict_many(
     background: Any = None,
     contract: FeaturesContract | None = None,
 ) -> list[dict[str, Any]]:
-    """批量预测；``explain=False`` 时不做 SHAP（批量逐条解释会拖慢接口）。"""
+    """多条预测；``explain=False`` 时跳过 SHAP 以加速。"""
 
     spec = contract or load_features_contract()
     items = list(records)

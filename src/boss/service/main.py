@@ -1,8 +1,8 @@
 """推理服务（serve.md）。
 
-四个业务接口：``/health``、``/schema``、``/predict``、``/predict/batch``；
+三个业务接口：``/health``、``/schema``、``/predict``；
 请求模型与页面控件都由 ``features.yaml`` 运行时推导，服务只调
-``predict_one / predict_many``，不重算特征、不读训练路径。
+``predict_one``，不重算特征、不读训练路径。
 """
 
 from __future__ import annotations
@@ -20,10 +20,9 @@ from pydantic import BaseModel
 from boss.bundle import Bundle
 from boss.config import REPO_ROOT, AppConfig, load_config
 from boss.features.contract import FeaturesContract, load_features_contract
-from boss.predict import PredictError, predict_many, predict_one
+from boss.predict import PredictError, predict_one
 from boss.service.deps import LoadedModel
 from boss.service.errors import (
-    BatchTooLarge,
     BundleUnavailableError,
     InvalidInputError,
     ServiceError,
@@ -99,7 +98,6 @@ def create_app(
             target_name=config.label.name,
             target_unit=config.label.unit,
             model_version=model.version if model is not None else "unversioned",
-            batch_limit=config.service.max_batch_size,
         )
 
     @app.post("/predict")
@@ -116,54 +114,6 @@ def create_app(
             "prediction": _prediction(result, config),
             "decision": result["decision"],
             "explanation": result["explanation"],
-        }
-        return JSONResponse(body, media_type=MEDIA_TYPE)
-
-    @app.post("/predict/batch")
-    async def predict_batch(request: Request) -> JSONResponse:
-        current = _require_loaded(model)
-        payload = await _json_object(request)
-        items = payload.get("items")
-        if not isinstance(items, list):
-            raise ServiceError(
-                "validation_error",
-                422,
-                "字段「items」必须是对象数组",
-                "items",
-            )
-        if not items:
-            raise ServiceError("validation_error", 422, "字段「items」不能为空数组", "items")
-        limit = config.service.max_batch_size
-        if len(items) > limit:
-            raise BatchTooLarge(len(items), limit)
-
-        records: list[dict[str, str]] = []
-        for index, item in enumerate(items):
-            if not isinstance(item, Mapping):
-                raise ServiceError(
-                    "validation_error",
-                    422,
-                    f"字段「items[{index}]」必须是对象",
-                    f"items[{index}]",
-                )
-            records.append(_validate(request_model, item, spec, prefix=f"items[{index}]."))
-
-        try:
-            results = predict_many(current.bundle, records, explain=False)
-        except PredictError as exc:
-            raise _predict_error(exc) from exc
-
-        body = {
-            "model": _model_info(current),
-            "count": len(results),
-            "items": [
-                {
-                    "index": index,
-                    "prediction": _prediction(result, config),
-                    "decision": result["decision"],
-                }
-                for index, result in enumerate(results)
-            ],
         }
         return JSONResponse(body, media_type=MEDIA_TYPE)
 

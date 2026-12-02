@@ -138,14 +138,6 @@ class ExplainCfg(BaseModel):
     additivity_tolerance: float = 1e-6
 
 
-class ServiceCfg(BaseModel):
-    """推理服务的运行参数（serve.md）：批量上限只写在这里，服务不设默认值。"""
-
-    model_config = ConfigDict(extra="forbid")
-
-    max_batch_size: int
-
-
 class QualityCfg(BaseModel):
     """质量门门槛：只写在 base.yaml 的 quality 段，scripts/ci.py 从这里读。"""
 
@@ -172,7 +164,6 @@ class AppConfig(BaseModel):
     gate: GateCfg
     models: ModelsCfg
     explain: ExplainCfg
-    service: ServiceCfg
     quality: QualityCfg
 
 

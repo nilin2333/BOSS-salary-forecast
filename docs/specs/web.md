@@ -45,8 +45,8 @@
 服务未起时，页面可用 `services/web/mock/` 的静态夹具跑通「生成控件 → 提交 → 结果/错误」：
 
 ```powershell
-uv run python -m http.server 8123 --directory services/web
-# 浏览器打开 http://127.0.0.1:8123/?mock=1
+uv run python -m http.server 8000 --directory services/web
+# 浏览器打开 http://127.0.0.1:8000/?mock=1
 ```
 
 | 模式 | URL 参数 | 行为 |
